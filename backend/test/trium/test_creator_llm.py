@@ -86,3 +86,42 @@ def test_gemini_blocked_answer_is_a_provider_error(monkeypatch):
     monkeypatch.setenv("TRIUM_LLM_API_KEY", "chave-de-teste")
     with pytest.raises(llm_module.ProviderError, match="SAFETY"):
         llm_module.InheritedLLM().complete_json("roteiro")
+
+
+def test_gemini_falls_back_to_a_free_model(monkeypatch):
+    tried = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            tried.append(model)
+            if len(tried) == 1:
+                raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded for this model")
+            return types.SimpleNamespace(text=json.dumps(GOOD), candidates=[], prompt_feedback=None)
+
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = FakeModels()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    from google import genai
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setattr(llm_module, "_working_model", {})
+    monkeypatch.setenv("TRIUM_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("TRIUM_LLM_API_KEY", "chave-de-teste")
+    monkeypatch.setenv("TRIUM_LLM_MODEL", "gemini-pro-sem-cota")
+    assert json.loads(llm_module.InheritedLLM().complete_json("roteiro"))["title"] == "CRM"
+    assert tried[0] == "gemini-pro-sem-cota" and tried[1] in llm_module.GEMINI_FREE_MODELS
+    assert llm_module._working_model["gemini"] == tried[1]
+
+
+def test_provider_errors_are_explained():
+    explain = llm_module.explain_provider_error
+    assert "limite gratuito" in explain(RuntimeError("429 RESOURCE_EXHAUSTED"))
+    assert "chave" in explain(RuntimeError("400 API_KEY_INVALID"))
+    assert "demorou" in explain(RuntimeError("Read timed out"))

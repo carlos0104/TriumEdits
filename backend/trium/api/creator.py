@@ -15,6 +15,7 @@ from trium.api.jobs import JobOut, job_out
 from trium.creator import PlanError, make_plan
 from trium.remake import remake_plan
 from trium.providers import ProviderError, get_llm
+from trium.providers.llm import explain_provider_error
 from trium.voice import tts_provider
 
 router = APIRouter(prefix="/creator", tags=["creator"])
@@ -113,7 +114,7 @@ def create_plan(body: PlanIn, user: CurrentUser, db: Db) -> PlanOut:
                          aspect_ratio=body.aspect_ratio, asset_ids=body.asset_ids, complete=complete)
     except ProviderError as exc:
         logger.warning(f"creator plan: provider error: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto não respondeu. Tente de novo ou escreva o roteiro.") from None
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, explain_provider_error(exc)) from None
     except PlanError as exc:
         logger.warning(f"creator plan: unusable answer: {exc}")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto devolveu um roteiro que não deu para usar. Tente de novo.") from None
@@ -136,13 +137,13 @@ def remake(body: RemakeIn, user: CurrentUser, db: Db) -> PlanOut:
     try:
         plan = remake_plan(
             db, user.id, asset_id=body.asset_id, seconds=body.seconds, aspect_ratio=body.aspect_ratio, wishes=body.wishes,
-            complete=lambda prompt, images: llm.complete_json(prompt, images=images), sees_images=llm.sees_images(),
+            complete=lambda prompt, images: llm.complete_json(prompt, images=images, timeout=180), sees_images=llm.sees_images(),
         )
     except LookupError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vídeo não encontrado.") from None
     except ProviderError as exc:
         logger.warning(f"creator remake: provider error: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto não respondeu. Tente de novo.") from None
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, explain_provider_error(exc)) from None
     except PlanError as exc:
         logger.warning(f"creator remake: unusable answer: {exc}")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Não deu para recriar este vídeo: {exc}. Tente de novo.") from None

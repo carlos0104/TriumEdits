@@ -92,6 +92,31 @@ class InheritedLLM(Provider):
         return _gemini_json(prompt, _app_config(), timeout, images or [])
 
 
+# Models tried in order when none is set in TRIUM_LLM_MODEL. Flash models are on the free
+# AI Studio plan; the inherited default (a "pro" preview) often has no free quota.
+GEMINI_FREE_MODELS = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest")
+_working_model: dict[str, str] = {}
+
+
+def _try_next_model(exc: Exception) -> bool:
+    """Errors that another model may not have: no quota, unknown model, unsupported input."""
+    text = str(exc).upper()
+    return any(k in text for k in ("429", "RESOURCE_EXHAUSTED", "QUOTA", "404", "NOT_FOUND", "NOT SUPPORTED", "UNSUPPORTED", "PERMISSION_DENIED"))
+
+
+def gemini_models(app: dict) -> list[str]:
+    from app.models.llm_provider import get_llm_provider
+
+    spec = get_llm_provider("gemini")
+    chosen = (os.environ.get("TRIUM_LLM_MODEL") or "").strip()
+    models = [chosen] if chosen else []
+    if _working_model.get("gemini"):
+        models.append(_working_model["gemini"])
+    models += list(GEMINI_FREE_MODELS)
+    models.append(spec.resolve_model_name(app.get(spec.config_key("model_name"), "")))
+    return list(dict.fromkeys(m for m in models if m))
+
+
 def _gemini_json(prompt: str, app: dict, timeout: float, images: list[bytes] = ()) -> str:
     from google import genai
     from google.genai import types
@@ -99,7 +124,6 @@ def _gemini_json(prompt: str, app: dict, timeout: float, images: list[bytes] = (
     from app.models.llm_provider import get_llm_provider
 
     spec = get_llm_provider("gemini")
-    model = spec.resolve_model_name(app.get(spec.config_key("model_name"), ""))
     base_url = app.get(spec.config_key("base_url"), "")
     config = types.GenerateContentConfig(
         temperature=0.7,
@@ -107,12 +131,24 @@ def _gemini_json(prompt: str, app: dict, timeout: float, images: list[bytes] = (
         response_mime_type="application/json",
         http_options=types.HttpOptions(timeout=int(timeout * 1000), base_url=base_url or None),
     )
-    try:
-        with genai.Client(api_key=app.get(spec.config_key("api_key"), "")) as client:
-            contents = [types.Part.from_bytes(data=img, mime_type="image/jpeg") for img in images] + [prompt]
-            response = client.models.generate_content(model=model, contents=contents if images else prompt, config=config)
-    except Exception as exc:
-        raise ProviderError("llm", f"gemini ({model}): {exc}", retryable=True) from exc
+    contents = [types.Part.from_bytes(data=img, mime_type="image/jpeg") for img in images] + [prompt] if images else prompt
+    failures = []
+    with genai.Client(api_key=app.get(spec.config_key("api_key"), "")) as client:
+        for model in gemini_models(app):
+            try:
+                response = client.models.generate_content(model=model, contents=contents, config=config)
+            except Exception as exc:
+                failures.append(f"{model}: {str(exc)[:300]}")
+                logger.warning(f"gemini ({model}) falhou: {str(exc)[:300]}")
+                if _try_next_model(exc):
+                    continue
+                raise ProviderError("llm", "; ".join(failures), retryable=True) from exc
+            _working_model["gemini"] = model
+            return _gemini_text(response, model)
+    raise ProviderError("llm", "; ".join(failures), retryable=True)
+
+
+def _gemini_text(response, model: str) -> str:
     candidates = getattr(response, "candidates", None) or []
     finish = getattr(candidates[0], "finish_reason", None) if candidates else None
     feedback = getattr(response, "prompt_feedback", None)
@@ -127,3 +163,15 @@ def _gemini_json(prompt: str, app: dict, timeout: float, images: list[bytes] = (
     if str(getattr(finish, "value", finish) or "").upper() == "MAX_TOKENS":
         logger.warning(f"gemini ({model}) parou no limite de tokens; tentando ler mesmo assim")
     return text
+
+
+def explain_provider_error(exc: Exception) -> str:
+    """A short reason in Portuguese for the person, without secrets."""
+    text = str(exc).upper()
+    if "API_KEY_INVALID" in text or "API KEY NOT VALID" in text or "UNAUTHENTICATED" in text:
+        return "A chave do Gemini foi recusada. Confira o segredo TRIUM_LLM_API_KEY."
+    if "429" in text or "RESOURCE_EXHAUSTED" in text or "QUOTA" in text:
+        return "O limite gratuito do Gemini acabou por agora. Espere 1 ou 2 minutos e tente de novo (o limite diário volta por volta das 5h, horário de Brasília)."
+    if "TIMEOUT" in text or "TIMED OUT" in text or "DEADLINE" in text:
+        return "O Gemini demorou demais para responder. Tente de novo; vídeos mais curtos ajudam."
+    return "O modelo de texto não respondeu. Tente de novo."
