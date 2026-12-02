@@ -14,6 +14,7 @@ export const JOB_LABELS: Record<string, string> = {
   "creator.plan": "Escrevendo roteiro",
   "creator.remake": "Recriando vídeo",
   "creator.build": "Montando vídeo",
+  "images.brand_art": "Criando arte",
 };
 
 /** Where to go to see a task's result. */
@@ -24,6 +25,7 @@ export const JOB_PAGES: Record<string, string> = {
   "reels.create": "/reels",
   "voice.generate": "/voz",
   "media.probe": "/biblioteca",
+  "images.brand_art": "/projetos",
 };
 
 export const isActive = (job: Job | null | undefined) => !!job && (job.status === "queued" || job.status === "running");
