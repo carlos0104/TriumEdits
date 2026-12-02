@@ -188,7 +188,7 @@ export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
 }
 
 export type ExportJob = Job & { result?: Record<string, unknown> | null };
-export type ExportItem = { id: string; revision: number; quality: string; created_at: string; job: ExportJob | null; asset: Asset | null };
+export type ExportItem = { id: string; revision: number; quality: string; preset: string | null; format: string; summary: string | null; created_at: string; job: ExportJob | null; asset: Asset | null };
 export type Quality = { id: string; label: string };
 
 export type AnalysisState = {

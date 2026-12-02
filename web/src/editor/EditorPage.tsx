@@ -222,6 +222,7 @@ function Editor({ project, library }: { project: Project; library: Asset[] }) {
       {exporting && (
         <ExportDialog
           projectId={project.id}
+          aspectRatio={doc.canvas.aspect_ratio}
           beforeExport={autosave.save}
           onClose={() => setExporting(false)}
         />

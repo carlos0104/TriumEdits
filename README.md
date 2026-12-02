@@ -68,7 +68,7 @@ cd ../web && npm test && npm run typecheck
 ## Documentação
 
 [Arquitetura](docs/ARCHITECTURE.md) · [Banco de dados](docs/DATABASE.md) · [API](docs/API.md) ·
-[Integrações de IA](docs/AI_INTEGRATIONS.md) · [Motor de vídeo](docs/VIDEO_ENGINE.md) ·
+[Integrações de IA](docs/AI_INTEGRATIONS.md) · [Redes sociais](docs/INTEGRATIONS.md) · [Motor de vídeo](docs/VIDEO_ENGINE.md) ·
 [Implantação](docs/DEPLOYMENT.md) · [Segurança](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) ·
 [Changelog](CHANGELOG.md)
 

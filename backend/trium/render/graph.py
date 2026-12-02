@@ -13,13 +13,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from trium.project_format import MediaClip, ProjectDocument, TextClip, Track
+from trium.render.settings import QUALITIES, ExportSettings, ResolvedExport, output_args, resolve
 
-QUALITIES: dict[str, dict] = {
-    # crf: lower is better; max_side limits the long edge (None = canvas size).
-    "alta": {"crf": 18, "max_side": None, "audio_bitrate": "192k", "label": "Alta (tamanho do projeto)"},
-    "padrao": {"crf": 21, "max_side": None, "audio_bitrate": "160k", "label": "Padrão"},
-    "leve": {"crf": 26, "max_side": 1280, "audio_bitrate": "128k", "label": "Leve (até 720p, para WhatsApp)"},
-}
+__all__ = ["QUALITIES", "ExportSettings", "build_render", "parse_progress", "RenderError", "MediaInput", "RenderPlan"]
 
 SUPPORTED_TRANSITIONS = {"fade"}
 
@@ -45,6 +41,7 @@ class RenderPlan:
     width: int
     height: int
     text_images: list[tuple[TextClip, Path]] = field(default_factory=list)
+    resolved: ResolvedExport | None = None
 
 
 def _even(value: float) -> int:
@@ -96,13 +93,21 @@ def build_render(
     output: Path,
     *,
     quality: str = "padrao",
+    settings: ExportSettings | None = None,
     text_dir: Path,
     ffmpeg: str = "ffmpeg",
 ) -> RenderPlan:
     """Return the FFmpeg argv. ``media`` maps asset id (UUID) -> MediaInput."""
     if quality not in QUALITIES:
         raise RenderError("Qualidade de exportação desconhecida.")
-    preset = QUALITIES[quality]
+    settings = settings or ExportSettings(quality=quality)
+    try:
+        resolved: ResolvedExport = resolve(
+            settings, canvas_width=doc.canvas.width, canvas_height=doc.canvas.height,
+            canvas_fps=doc.canvas.fps, aspect_ratio=doc.canvas.aspect_ratio,
+        )
+    except ValueError as exc:
+        raise RenderError(str(exc)) from None
     total = doc.duration
     if total <= 0:
         raise RenderError("O projeto está vazio: adicione mídia ou texto à linha do tempo.")
@@ -206,10 +211,7 @@ def build_render(
             )
             current = f"base{layer}"
 
-    out_w, out_h = W, H
-    if preset["max_side"] and max(W, H) > preset["max_side"]:
-        ratio = preset["max_side"] / max(W, H)
-        out_w, out_h = _even(W * ratio), _even(H * ratio)
+    out_w, out_h = resolved.width, resolved.height
     final = [f"[{current}]"]
     tail = []
     if (out_w, out_h) != (W, H):
@@ -226,18 +228,13 @@ def build_render(
     else:
         filters.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={_num(total)}[aout]")
 
-    args += [
-        "-filter_complex", ";".join(filters),
-        "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(preset["crf"]),
-        "-pix_fmt", "yuv420p", "-r", _num(fps),
-        "-c:a", "aac", "-b:a", preset["audio_bitrate"], "-ar", "48000",
-        "-t", _num(total),
-        "-movflags", "+faststart",
-        "-progress", "pipe:1", "-nostats",
-        str(output),
-    ]
-    return RenderPlan(args=args, duration=total, width=out_w, height=out_h, text_images=text_images)
+    if not resolved.audio:
+        filters.append("[aout]anullsink")  # keep the graph valid; the file gets no audio stream
+    args += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
+    if resolved.audio:
+        args += ["-map", "[aout]"]
+    args += output_args(resolved) + ["-t", _num(total), "-progress", "pipe:1", "-nostats", str(output)]
+    return RenderPlan(args=args, duration=total, width=out_w, height=out_h, text_images=text_images, resolved=resolved)
 
 
 def parse_progress(line: str, total: float) -> float | None:

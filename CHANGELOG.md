@@ -1,6 +1,18 @@
 # Changelog
 
-## [Não lançado] — Fase 12
+## [Não lançado] — Fase 13
+
+### Adicionado
+- Exportação em WebM (VP9 + Opus) além de MP4.
+- Presets por rede (Reels, Stories, Feed, WhatsApp Status, YouTube, Shorts, TikTok) e ajustes de resolução, FPS, qualidade, bitrate e áudio.
+- Prévia das configurações antes de exportar (`POST /projects/{id}/exports/preview`) e `GET /export-presets`.
+- Botão "Compartilhar" usando a folha de compartilhamento do celular.
+- INTEGRATIONS.md com o estudo das APIs oficiais das redes.
+
+### Corrigido
+- Exportação sem áudio não deixa mais uma saída de áudio solta no FFmpeg.
+
+## [Fase 12]
 
 ### Adicionado
 - Criador automático (`/criar`): roteiro pela IA de texto ou pela pessoa, escolha de arquivos por cena, revisão, narração, títulos, legendas e música, gerando um projeto editável.

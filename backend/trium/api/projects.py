@@ -30,6 +30,7 @@ from trium.jobs import service
 from trium.design_format import PRESETS, DesignDocument, new_design
 from trium.project_format import SCHEMA_VERSION, AspectRatio, ProjectDocument, new_document
 from trium.render.graph import QUALITIES, SUPPORTED_TRANSITIONS
+from trium.render.settings import PRESETS as EXPORT_PRESETS, ExportSettings, preset_compatible, resolve
 
 router = APIRouter(tags=["projects"])
 
@@ -292,14 +293,37 @@ def get_revision(project_id: uuid.UUID, number: int, user: CurrentUser, db: Db) 
 # --- exports -------------------------------------------------------------------
 
 
-class ExportIn(BaseModel):
-    quality: str = Field(default="padrao", pattern="^(alta|padrao|leve)$")
+class ExportIn(ExportSettings):
+    pass
+
+
+class ExportPreview(BaseModel):
+    format: str
+    width: int
+    height: int
+    fps: float
+    video_codec: str
+    audio_codec: str | None
+    summary: str
+    duration_seconds: float
+    estimated_bytes: int | None
+
+
+class PresetOut(BaseModel):
+    id: str
+    label: str
+    aspect_ratios: list[str]
+    tip: str
+    compatible: bool | None = None
 
 
 class ExportOut(BaseModel):
     id: uuid.UUID
     revision: int
     quality: str
+    preset: str | None = None
+    format: str = "mp4"
+    summary: str | None = None
     created_at: datetime
     job: JobOut | None
     asset: AssetOut | None
@@ -315,6 +339,42 @@ def export_qualities(user: CurrentUser) -> list[QualityOut]:
     return [QualityOut(id=k, label=v["label"]) for k, v in QUALITIES.items()]
 
 
+@router.get("/export-presets", response_model=list[PresetOut])
+def export_presets(user: CurrentUser, aspect_ratio: str | None = None) -> list[PresetOut]:
+    return [
+        PresetOut(id=p.id, label=p.label, aspect_ratios=list(p.aspect_ratios), tip=p.tip,
+                  compatible=preset_compatible(p, aspect_ratio) if aspect_ratio else None)
+        for p in EXPORT_PRESETS.values()
+    ]
+
+
+def _video_document(db: Session, user: User, project_id: uuid.UUID) -> tuple[Project, ProjectRevision, ProjectDocument]:
+    project = _owned_project(db, user, project_id)
+    if project.kind != ProjectKind.VIDEO:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Artes são exportadas em PNG ou JPG pelo editor de design.")
+    revision = db.get(ProjectRevision, project.current_revision_id)
+    return project, revision, ProjectDocument.model_validate(revision.document)
+
+
+def _resolve(document: ProjectDocument, body: ExportSettings):
+    try:
+        return resolve(body, canvas_width=document.canvas.width, canvas_height=document.canvas.height,
+                       canvas_fps=document.canvas.fps, aspect_ratio=document.canvas.aspect_ratio)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
+@router.post("/projects/{project_id}/exports/preview", response_model=ExportPreview, summary="Show the exact output settings before exporting")
+def preview_export(project_id: uuid.UUID, body: ExportIn, user: CurrentUser, db: Db) -> ExportPreview:
+    _, _, document = _video_document(db, user, project_id)
+    r = _resolve(document, body)
+    return ExportPreview(
+        format=r.format, width=r.width, height=r.height, fps=r.fps, video_codec=r.video_codec,
+        audio_codec=r.audio_codec if r.audio else None, summary=r.describe(),
+        duration_seconds=document.duration, estimated_bytes=r.estimated_bytes(document.duration),
+    )
+
+
 def _export_out(db: Session, user: User, export: Export) -> ExportOut:
     job = db.get(Job, export.job_id) if export.job_id else None
     asset = None
@@ -324,10 +384,14 @@ def _export_out(db: Session, user: User, export: Export) -> ExportOut:
         except HTTPException:
             asset = None  # removed from the library later
     revision = db.get(ProjectRevision, export.revision_id)
+    settings = export.settings or {}
     return ExportOut(
         id=export.id,
         revision=revision.number,
-        quality=export.settings.get("quality", "padrao"),
+        quality=settings.get("quality") or (EXPORT_PRESETS[settings["preset"]].quality if settings.get("preset") in EXPORT_PRESETS else "padrao"),
+        preset=settings.get("preset"),
+        format=settings.get("format", "mp4"),
+        summary=settings.get("summary"),
         created_at=export.created_at,
         job=job_out(job) if job else None,
         asset=asset,
@@ -336,11 +400,8 @@ def _export_out(db: Session, user: User, export: Export) -> ExportOut:
 
 @router.post("/projects/{project_id}/exports", response_model=ExportOut, status_code=201, summary="Export the saved version to MP4")
 def create_export(project_id: uuid.UUID, body: ExportIn, user: CurrentUser, db: Db) -> ExportOut:
-    project = _owned_project(db, user, project_id)
-    if project.kind != ProjectKind.VIDEO:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Artes são exportadas em PNG ou JPG pelo editor de design.")
-    revision = db.get(ProjectRevision, project.current_revision_id)
-    document = ProjectDocument.model_validate(revision.document)
+    project, revision, document = _video_document(db, user, project_id)
+    resolved = _resolve(document, body)
     if document.duration <= 0:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "O projeto está vazio: adicione mídia ou texto à linha do tempo.")
     for track in document.tracks:
@@ -356,14 +417,15 @@ def create_export(project_id: uuid.UUID, body: ExportIn, user: CurrentUser, db: 
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "O projeto usa arquivos que não estão mais na biblioteca.")
         if pending := [a.title for a in assets if a.status != MediaStatus.READY]:
             raise HTTPException(status.HTTP_409_CONFLICT, {"message": "Alguns arquivos ainda não estão prontos.", "assets": pending})
-    export = Export(project_id=project.id, revision_id=revision.id, preset="mp4", settings={"quality": body.quality})
+    settings = body.model_dump(exclude_none=True) | {"summary": resolved.describe()}
+    export = Export(project_id=project.id, revision_id=revision.id, preset=body.preset or body.format, settings=settings)
     db.add(export)
     db.flush()
     job = Job(owner_id=user.id, project_id=project.id, kind="render.export", payload={"export_id": str(export.id)})
     db.add(job)
     db.flush()
     export.job_id = job.id
-    _log(db, user, project, "project.exported", revision.id, quality=body.quality)
+    _log(db, user, project, "project.exported", revision.id, quality=body.quality, preset=body.preset, format=body.format)
     db.commit()
     try:
         service.enqueue(db, job)

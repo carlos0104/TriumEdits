@@ -45,9 +45,25 @@
 - As fontes vêm empacotadas com o app (`@fontsource`, licença OFL); o editor espera todas carregarem antes de desenhar ou exportar.
 - Ajustes de cor das fotos usam `ctx.filter`, que o Safari ainda não aplica no canvas; nesse navegador a foto sai sem o ajuste.
 
+## Formatos e presets (Fase 13)
+
+- `trium/render/settings.py` reúne qualidades, presets e `resolve()`, que transforma as escolhas em números exatos (tamanho, FPS, CRF ou bitrate, codecs). O diálogo mostra esse resultado antes de exportar (`/exports/preview`).
+- MP4: H.264 (`libx264`) + AAC, `faststart`. WebM: VP9 (`libvpx-vp9`, `row-mt`) + Opus. Os dois em `yuv420p`.
+- Qualidade constante por padrão (CRF; no VP9 a escala é outra: 28/32/37). Com bitrate fixo, o MP4 usa `maxrate` 1,5× e o tamanho estimado aparece na prévia.
+- A resolução só diminui (nunca amplia) e fica sempre com lados pares. Sem áudio, a saída de áudio do grafo vai para `anullsink` e o arquivo sai com `-an`.
+- Presets por rede, filtrados pela proporção do projeto:
+
+| Preset | Proporção | Lado maior | FPS | Qualidade | Áudio |
+|---|---|---|---|---|---|
+| Instagram Reels / Stories, Shorts, TikTok | 9:16 | 1920 | 30 | Padrão | 128 kbps |
+| Instagram Feed | 4:5 ou 1:1 | 1350 | 30 | Padrão | 128 kbps |
+| WhatsApp Status | 9:16 | 1280 | 30 | Leve | 96 kbps |
+| YouTube | 16:9 | 1920 | 30 | Alta | 192 kbps |
+
+- PNG/JPG vêm do editor de artes; SRT/VTT, da faixa de legendas.
+
 ## Planejado
 
 1. Proxies de baixa resolução gerados na importação, para o preview no navegador.
-4. Presets de exportação (Reels, Stories, Feed, WhatsApp Status, YouTube, Shorts, TikTok).
 
 FFmpeg roda sempre como processo separado; o produto não linka bibliotecas GPL.
