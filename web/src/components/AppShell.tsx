@@ -2,6 +2,7 @@ import { FolderKanban, Home, Images, LogOut, Mic, Sparkles, Wand2 } from "lucide
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth";
 import { Logo, Wordmark } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { to: "/", label: "Início", icon: Home, end: true },
@@ -31,6 +32,7 @@ export function AppShell() {
         </nav>
         <div className="sidebar__footer">
           <span className="sidebar__user" title={user?.email}>{user?.display_name}</span>
+          <ThemeToggle />
           <button type="button" className="icon-button" onClick={() => void logout()} aria-label="Sair" title="Sair">
             <LogOut size={18} />
           </button>
@@ -40,6 +42,7 @@ export function AppShell() {
         <header className="topbar">
           <Logo size={28} />
           <span className="topbar__title"><Wordmark height={18} /></span>
+          <ThemeToggle />
           <button type="button" className="icon-button" onClick={() => void logout()} aria-label="Sair">
             <LogOut size={18} />
           </button>

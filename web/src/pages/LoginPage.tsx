@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Lockup } from "../components/Logo";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -27,6 +28,9 @@ export function LoginPage() {
 
   return (
     <main className="login">
+      <div className="login__theme">
+        <ThemeToggle />
+      </div>
       <form className="login__card" onSubmit={submit}>
         <div className="login__brand">
           <h1><Lockup width={220} /></h1>
