@@ -155,10 +155,17 @@ def _parse_json(text: str) -> dict:
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
         raise PlanError("o modelo não devolveu JSON")
-    try:
-        return json.loads(text[start : end + 1])
-    except json.JSONDecodeError as exc:
-        raise PlanError(f"JSON inválido: {exc}") from exc
+    body = text[start : end + 1]
+    for candidate in (body, re.sub(r",\s*([}\]])", r"\1", body)):  # also forgive trailing commas
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            error = exc
+            continue
+        if isinstance(data, dict):
+            return data
+        error = "não é um objeto"
+    raise PlanError(f"JSON inválido: {error}")
 
 
 def ai_scenes(complete, prompt: str, seconds: int, aspect: str, materials: list[Material]) -> tuple[str, list[dict]]:
@@ -166,11 +173,22 @@ def ai_scenes(complete, prompt: str, seconds: int, aspect: str, materials: list[
         f"{i + 1}. {m.kind} “{m.title}”" + (f" (tags: {', '.join(m.tags)})" if m.tags else "") for i, m in enumerate(materials[:60])
     ) or "(nenhum arquivo; o vídeo usará fundo e textos)"
     n = max(2, round(seconds / 6))
-    answer = complete(PROMPT.format(prompt=prompt, aspect=aspect, seconds=seconds, catalog=catalog, min_scenes=max(2, n - 1), max_scenes=min(MAX_SCENES, n + 2)))
-    data = _parse_json(answer)
-    raw = data.get("scenes")
-    if not isinstance(raw, list) or not raw:
-        raise PlanError("o roteiro veio sem cenas")
+    request = PROMPT.format(prompt=prompt, aspect=aspect, seconds=seconds, catalog=catalog, min_scenes=max(2, n - 1), max_scenes=min(MAX_SCENES, n + 2))
+    raw = None
+    for attempt in range(2):
+        answer = complete(request)
+        try:
+            data = _parse_json(answer)
+            raw = data.get("scenes")
+            if not isinstance(raw, list) or not raw:
+                raise PlanError("o roteiro veio sem cenas")
+            break
+        except PlanError as exc:
+            # Keep a short sample of the answer: it is the only clue when a model misbehaves.
+            logger.warning(f"creator: resposta inutilizável (tentativa {attempt + 1}): {exc}; início: {str(answer)[:300]!r}")
+            if attempt:
+                raise
+            request += "\n\nATENÇÃO: responda apenas com o objeto JSON pedido, completo e válido, sem texto antes ou depois."
     scenes = []
     for item in raw[:MAX_SCENES]:
         if not isinstance(item, dict):
