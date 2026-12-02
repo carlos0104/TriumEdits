@@ -24,7 +24,12 @@ def create_celery() -> Celery:
         task_track_started=True,
         result_expires=24 * 3600,
         task_default_queue="default",
-        task_routes={"trium.render.*": {"queue": "render"}},
+        # CPU-heavy work goes to the render queue so uploads stay responsive.
+        task_routes={
+            "trium.render.*": {"queue": "render"},
+            "trium.reels.*": {"queue": "render"},
+            "trium.media.transcribe": {"queue": "render"},
+        },
         task_always_eager=settings.celery_task_always_eager,
         task_eager_propagates=False,
         broker_connection_retry_on_startup=True,
