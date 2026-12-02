@@ -9,8 +9,10 @@ x-backend: &backend
     TRIUM_DATABASE_URL: postgresql+psycopg://trium:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/trium
     TRIUM_REDIS_URL: redis://redis:6379/0
     TRIUM_STORAGE_ROOT: /data/storage
+    TRIUM_MODELS_DIR: /data/models
   volumes:
     - storage:/data/storage
+    - models:/data/models
   depends_on:
     db:
       condition: service_healthy
@@ -63,3 +65,4 @@ services:
 volumes:
   db-data:
   storage:
+  models:

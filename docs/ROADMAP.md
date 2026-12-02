@@ -7,7 +7,7 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 | 1 | 1–4 | Auditoria, pesquisa, arquitetura, prioridades | Arquitetura validada | Concluído (02/12/2026) |
 | 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Concluído |
 | 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | Concluído (teste de ponta a ponta) |
-| 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | — |
+| 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | Concluído (legendas dependem do modelo Whisper no servidor) |
 | 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | — |
 
 ## Fase 5 — Estrutura e banco (concluída)
@@ -43,6 +43,17 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Exportação MP4 em segundo plano com progresso; o resultado vai para a Biblioteca
 - [ ] Proxies de baixa resolução para a prévia de vídeos pesados
 - [ ] Transições crossfade, slide e zoom
+
+## Fases 9–10 — Automação, legendas e voz (concluídas)
+
+- [x] Análise com FFmpeg: silêncios, cortes de cena e energia do áudio (cache por arquivo)
+- [x] "Remover silêncios" no editor: divide o item e puxa o resto da faixa, com desfazer
+- [x] Melhores momentos por energia e cortes; Reels 9:16 automáticos (1 a 10, de 5 a 90 s) como projetos editáveis
+- [x] Transcrição com faster-whisper (CPU, tempo por palavra) e "Gerar legendas" no editor
+- [x] Exportação de legendas em SRT e VTT
+- [x] Estúdio de Voz: ElevenLabs, Kokoro e Edge TTS, histórico e uso do mês; a narração vai para a Biblioteca
+- [ ] Enquadramento automático do rosto no 9:16 (hoje centraliza)
+- [ ] Silero VAD para separar fala de ruído (hoje usa limiar de volume)
 
 ## Pendências
 
