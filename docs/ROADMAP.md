@@ -77,6 +77,15 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Resultado é um projeto editável, exportável como qualquer outro
 - [ ] Gerar imagens com IA quando não houver material (exige GPU ou serviço pago)
 
+## Fase 13 — Exportação e integrações (concluída)
+
+- [x] MP4 (H.264 + AAC) e WebM (VP9 + Opus); PNG/JPG nas artes; SRT/VTT nas legendas
+- [x] Presets: Reels, Stories, Feed, WhatsApp Status, YouTube, Shorts e TikTok, só os que cabem na proporção do projeto
+- [x] Ajuste de resolução, FPS, qualidade, bitrate e áudio, com prévia dos números finais e tamanho estimado
+- [x] Botão "Compartilhar" (folha de compartilhamento do celular) e download
+- [x] Estudo das APIs oficiais das redes (ver INTEGRATIONS.md)
+- [ ] Publicação direta pelas APIs: exige conta profissional, app aprovado por cada rede e servidor com endereço público
+
 ## Pendências
 
 - Definir a licença do código próprio.

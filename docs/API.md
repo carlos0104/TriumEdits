@@ -61,8 +61,10 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `PUT /projects/{id}/document` | `{base_revision, document, message?}` → nova revisão. `base_revision` desatualizada → `409` com a revisão atual; documento inválido ou mídia de fora da biblioteca → `422` |
 | `PATCH /projects/{id}`, `DELETE /projects/{id}` | Renomear; mover para a lixeira (revisões preservadas) |
 | `GET /projects/{id}/revisions`, `GET /projects/{id}/revisions/{n}` | Histórico e documento de uma versão |
-| `POST /projects/{id}/exports` | `{quality: alta|padrao|leve}` exporta a versão salva para MP4 (job `render.export`). Projeto vazio ou transição não suportada → `422`; arquivos ainda processando → `409` |
-| `GET /projects/{id}/exports` | Exportações com estado do job e o arquivo gerado |
+| `POST /projects/{id}/exports` | Exporta a versão salva (job `render.export`). Corpo: `preset`, `format` (`mp4`\|`webm`), `quality` (`alta`\|`padrao`\|`leve`), `long_side`, `fps`, `video_bitrate_kbps`, `audio`, `audio_bitrate_kbps`; campos vazios vêm do preset e depois da qualidade. Preset incompatível com a proporção, projeto vazio ou transição não suportada → `422`; arquivos ainda processando → `409` |
+| `POST /projects/{id}/exports/preview` | Mesmo corpo; devolve largura, altura, FPS, resumo, duração e tamanho estimado (só com bitrate fixo), sem exportar |
+| `GET /export-presets?aspect_ratio=9:16` | Presets de rede (Reels, Stories, Feed, WhatsApp Status, YouTube, Shorts, TikTok) com `compatible` para a proporção |
+| `GET /projects/{id}/exports` | Exportações com preset, formato, resumo, estado do job e o arquivo gerado |
 | `GET /export-qualities` | Qualidades disponíveis |
 | `GET/POST /media/{id}/analysis` | Silêncios, cortes de cena e energia. `POST` inicia (ou reaproveita) o job → `{status: none|running|ready|failed, analysis, job}` |
 | `GET/POST /media/{id}/transcript` | Transcrição com tempo por palavra (`{language}` no `POST`, padrão `pt`) → `{status, transcript, job}` |

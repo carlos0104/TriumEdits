@@ -372,3 +372,14 @@ details.section summary { cursor: pointer; color: var(--color-muted); }
   .scene { grid-template-columns: minmax(0, 1fr); }
   .scene__thumb { max-width: 160px; }
 }
+
+/* Export presets (Phase 13) */
+.preset-grid { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preset-grid legend { font-size: 0.85rem; color: var(--color-muted); margin-bottom: 6px; }
+.ratio--disabled { opacity: 0.45; cursor: not-allowed; }
+.export-grid { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.export-preview { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-surface-2); border: 1px solid var(--color-border); }
+.stack-tight { display: grid; gap: 2px; }
+@media (max-width: 760px) {
+  .preset-grid, .export-grid { grid-template-columns: minmax(0, 1fr); }
+}

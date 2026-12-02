@@ -22,6 +22,7 @@ from trium.media.probe import probe
 from trium.media.thumbnails import ThumbnailError, make_thumbnail
 from trium.project_format import ProjectDocument
 from trium.render.graph import MediaInput, RenderError, build_render, parse_progress
+from trium.render.settings import ExportSettings
 from trium.render.text import FontNotFound, render_text
 from trium.settings import get_settings
 from trium.storage import get_blob_store
@@ -62,7 +63,8 @@ def _load(job_id: uuid.UUID):
                 has_audio=bool(asset.has_audio) if asset.kind == MediaKind.VIDEO else asset.kind == MediaKind.AUDIO,
                 duration=float(asset.duration_seconds) if asset.duration_seconds is not None else None,
             )
-        return export.id, export.settings.get("quality", "padrao"), project.owner_id, project.title, doc, media
+        settings = ExportSettings.model_validate({k: v for k, v in (export.settings or {}).items() if k in ExportSettings.model_fields})
+        return export.id, settings, project.owner_id, project.title, doc, media
 
 
 def _run_ffmpeg(job_id: uuid.UUID, args: list[str], total: float, log_path: Path) -> None:
@@ -97,11 +99,12 @@ def run_export(job_id: uuid.UUID) -> dict:
     with session_scope() as session:
         service.mark_running(session, job_id, stage="prepare")
     try:
-        export_id, quality, owner_id, title, doc, media = _load(job_id)
+        export_id, settings, owner_id, title, doc, media = _load(job_id)
         with tempfile.TemporaryDirectory(prefix="trium-render-") as tmp:
             tmp_path = Path(tmp)
-            output = tmp_path / "export.mp4"
-            plan = build_render(doc, media, output, quality=quality, text_dir=tmp_path, ffmpeg="ffmpeg")
+            extension = "webm" if settings.format == "webm" else "mp4"
+            output = tmp_path / f"export.{extension}"
+            plan = build_render(doc, media, output, settings=settings, text_dir=tmp_path, ffmpeg="ffmpeg")
             for clip, png in plan.text_images:
                 render_text(clip, doc.canvas.width, png)
             _run_ffmpeg(job_id, plan.args, plan.duration, tmp_path / "ffmpeg.log")
@@ -111,7 +114,7 @@ def run_export(job_id: uuid.UUID) -> dict:
             info = probe(output, ffprobe=get_settings().ffprobe_path)
             store = get_blob_store()
             with session_scope() as session:
-                sha = store_derived_file(session, store, output, "video/mp4")
+                sha = store_derived_file(session, store, output, plan.resolved.mime)
                 thumb_sha = None
                 try:
                     thumb = make_thumbnail(output, tmp_path / "thumb.jpg", kind=MediaKind.VIDEO, duration_seconds=info.duration_seconds)
@@ -132,7 +135,7 @@ def run_export(job_id: uuid.UUID) -> dict:
                         source=MediaSource.EXPORT,
                         status=MediaStatus.READY,
                         title=f"{title} (exportado)"[:255],
-                        original_filename=f"{_slug(title)}.mp4",
+                        original_filename=f"{_slug(title)}.{extension}",
                         duration_seconds=Decimal(str(round(info.duration_seconds or 0, 3))),
                         width=info.width,
                         height=info.height,
