@@ -116,3 +116,52 @@ def sample_audio(tmp_path) -> Path:
     path = tmp_path / "voz.wav"
     _ffmpeg("-f", "lavfi", "-i", "sine=frequency=220:duration=2", str(path))
     return path
+
+
+PASSWORD = "senha-forte-de-teste"
+
+
+@pytest.fixture
+def clear_login_limits(platform_env):
+    import redis
+
+    try:
+        client = redis.Redis.from_url(platform_env.redis_url, socket_timeout=2)
+        for key in client.scan_iter("trium:login-failures:*"):
+            client.delete(key)
+    except redis.RedisError:
+        pass
+
+
+@pytest.fixture
+def api(db, clear_login_limits):
+    """API client that sends the CSRF header like the web app does."""
+    from fastapi.testclient import TestClient
+
+    from app.asgi import app
+
+    return TestClient(app, headers={"x-trium-csrf": "1"})
+
+
+def make_user(db, email: str, password: str = PASSWORD):
+    from trium.auth.passwords import hash_password
+    from trium.db.models import User
+
+    u = User(email=email, display_name=email.split("@")[0], password_hash=hash_password(password))
+    db.add(u)
+    db.commit()
+    return u
+
+
+def login(client, email: str, password: str = PASSWORD):
+    response = client.post("/api/v2/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return response
+
+
+@pytest.fixture
+def member(db, api):
+    """A user with a password, logged in on ``api``."""
+    u = make_user(db, "carlos@triumedits.dev")
+    login(api, "carlos@triumedits.dev")
+    return u

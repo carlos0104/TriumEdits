@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     )
     max_upload_mb: int = Field(default=2048, ge=1, description="Upload size limit.")
     ffprobe_path: str = Field(default="ffprobe")
+    cookie_secure: bool = Field(
+        default=False,
+        description="Send the session cookie only over HTTPS. Enable in production.",
+    )
     celery_task_always_eager: bool = Field(
         default=False,
         description="Run Celery tasks inline. Only for tests and local debugging.",
