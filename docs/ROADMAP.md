@@ -86,6 +86,14 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Estudo das APIs oficiais das redes (ver INTEGRATIONS.md)
 - [ ] Publicação direta pelas APIs: exige conta profissional, app aprovado por cada rede e servidor com endereço público
 
+## Fase 14 — Celular e responsividade (concluída)
+
+- [x] Todas as telas conferidas em celular (iPhone 13, 390 px) e tablet deitado, sem rolagem lateral
+- [x] Editor de vídeo no celular: barra compacta com o botão Exportar sempre visível; prévia, linha do tempo, ajustes e biblioteca empilhados
+- [x] Linha do tempo por toque: deslizar rola; tocar seleciona; arrastar o item selecionado move; alças maiores para aparar
+- [x] Área segura do iPhone (barra inferior e janelas) e cor do navegador
+- [x] Editor de artes e criador já preparados para celular nas Fases 11 e 12
+
 ## Pendências
 
 - Definir a licença do código próprio.
