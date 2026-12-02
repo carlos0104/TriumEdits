@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
+  Upload,
   Check,
   Loader2,
   Pause,
@@ -30,6 +31,7 @@ import {
   type Doc,
 } from "./document";
 import { useHistory } from "./history";
+import { ExportDialog } from "./ExportDialog";
 import { Inspector } from "./Inspector";
 import { MediaPanel } from "./MediaPanel";
 import { Preview } from "./Preview";
@@ -71,6 +73,7 @@ function Editor({ project, library }: { project: Project; library: Asset[] }) {
   const [playing, setPlaying] = useState(false);
   const [pxPerSec, setPxPerSec] = useState(40);
   const [notice, setNotice] = useState("");
+  const [exporting, setExporting] = useState(false);
   const clock = useRef<{ startedAt: number; from: number } | null>(null);
 
   const assets = useMemo(() => {
@@ -212,7 +215,17 @@ function Editor({ project, library }: { project: Project; library: Asset[] }) {
           <SaveIcon size={14} className={autosave.state === "saving" ? "spin" : undefined} aria-hidden="true" />
           {SAVE_LABELS[autosave.state]}
         </span>
+        <button type="button" className="button button--primary" onClick={() => setExporting(true)} disabled={duration === 0}>
+          <Upload size={16} aria-hidden="true" /> Exportar
+        </button>
       </header>
+      {exporting && (
+        <ExportDialog
+          projectId={project.id}
+          beforeExport={autosave.save}
+          onClose={() => setExporting(false)}
+        />
+      )}
 
       {(autosave.state === "conflict" || autosave.state === "error") && (
         <div className="editor__banner" role="alert">

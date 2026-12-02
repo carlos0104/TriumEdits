@@ -16,6 +16,7 @@ from trium.db.models import Job, JobStatus
 # Job kind -> Celery task name. New background features register here.
 TASKS_BY_KIND: dict[str, str] = {
     "media.probe": "trium.media.probe",
+    "render.export": "trium.render.export",
 }
 
 

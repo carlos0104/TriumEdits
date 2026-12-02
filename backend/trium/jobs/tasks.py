@@ -79,3 +79,11 @@ def probe_media(job_id: str) -> dict:
         }
         service.mark_succeeded(session, jid, summary)
     return summary
+
+
+@shared_task(name="trium.render.export")
+def export_project(job_id: str) -> dict:
+    """Render a project revision to MP4 (runs on the ``render`` queue)."""
+    from trium.render.export import run_export
+
+    return run_export(uuid.UUID(job_id))

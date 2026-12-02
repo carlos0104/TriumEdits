@@ -311,3 +311,7 @@ details.section summary { cursor: pointer; color: var(--color-muted); }
   .media-panel__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .save-state { min-width: 0; }
 }
+.quality-picker { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.quality-picker legend { font-size: 0.85rem; color: var(--color-muted); margin-bottom: 6px; }
+.exports { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.exports li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px; border-radius: var(--radius-sm); background: var(--color-surface-2); }

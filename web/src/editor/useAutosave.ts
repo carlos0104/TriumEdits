@@ -20,11 +20,12 @@ export function useAutosave(projectId: string, doc: Doc, version: number, initia
   latest.current = { doc, version };
   const inFlight = useRef<Promise<void> | null>(null);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<boolean> => {
     if (inFlight.current) await inFlight.current;
     const { doc: current, version: currentVersion } = latest.current;
-    if (currentVersion === savedVersion.current) return;
+    if (currentVersion === savedVersion.current) return true;
     setState("saving");
+    let ok = false;
     const run = (async () => {
       try {
         const out = await api<SaveOut>(`/projects/${projectId}/document`, {
@@ -35,6 +36,7 @@ export function useAutosave(projectId: string, doc: Doc, version: number, initia
         savedVersion.current = currentVersion;
         setState(latest.current.version === currentVersion ? "saved" : "dirty");
         setMessage("");
+        ok = true;
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           setState("conflict");
@@ -48,6 +50,7 @@ export function useAutosave(projectId: string, doc: Doc, version: number, initia
     inFlight.current = run;
     await run;
     inFlight.current = null;
+    return ok;
   }, [projectId]);
 
   useEffect(() => {

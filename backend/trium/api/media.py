@@ -304,11 +304,12 @@ def delete_media(asset_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
     db.commit()
 
 
-def _file_response(path, mime: str, filename: str | None) -> FileResponse:
-    inline = mime.startswith(_INLINE_PREFIXES) and mime not in _NEVER_INLINE
+def _file_response(path, mime: str, filename: str | None, *, download: bool = False) -> FileResponse:
+    safe_type = mime.startswith(_INLINE_PREFIXES) and mime not in _NEVER_INLINE
+    inline = safe_type and not download
     response = FileResponse(
         path,
-        media_type=mime if inline else "application/octet-stream",
+        media_type=mime if safe_type else "application/octet-stream",
         filename=filename,
         content_disposition_type="inline" if inline else "attachment",
     )
@@ -319,13 +320,13 @@ def _file_response(path, mime: str, filename: str | None) -> FileResponse:
 
 
 @router.get("/media/{asset_id}/content", summary="Original file (supports Range for video seeking)")
-def media_content(asset_id: uuid.UUID, user: CurrentUser, db: Db) -> FileResponse:
+def media_content(asset_id: uuid.UUID, user: CurrentUser, db: Db, download: bool = False) -> FileResponse:
     asset = get_owned_asset(db, user, asset_id)
     try:
         path = get_blob_store().local_path(asset.blob.storage_key)
     except FileNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Arquivo indisponível no armazenamento.") from None
-    return _file_response(path, asset.blob.mime_type, asset.original_filename)
+    return _file_response(path, asset.blob.mime_type, asset.original_filename, download=download)
 
 
 @router.get("/media/{asset_id}/thumbnail", summary="JPEG preview")

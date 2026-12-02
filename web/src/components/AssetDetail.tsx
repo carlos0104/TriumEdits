@@ -143,7 +143,7 @@ export function AssetDetail({ id, folders, onClose, onChanged }: Props) {
             )}
             <div className="row row--between">
               <div className="row">
-                <a className="button" href={asset.content_url} download={asset.original_filename ?? undefined}>
+                <a className="button" href={`${asset.content_url}?download=1`}>
                   <Download size={16} aria-hidden="true" /> Baixar original
                 </a>
                 <button type="button" className="button button--danger" onClick={() => setConfirmDelete(true)}>
