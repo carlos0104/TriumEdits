@@ -192,6 +192,46 @@ describe("automation helpers", () => {
     const result = addCaptions(doc, id, words)!;
     const caps = clips(result.doc, "captions-1");
     expect(caps).toHaveLength(1);
-    expect(caps[0]).toMatchObject({ type: "text", text: "Olá mundo.", start: 3.5 });
+    expect(caps[0]).toMatchObject({ type: "text", text: "Olá mundo.", start: 3.5, word_starts: [0, 0.6] });
+    expect((caps[0] as TextClip).style).toMatchObject({ animation: "karaoke", outline: true });
+  });
+});
+
+import { activeWord, popScale, wordSpans, type TextClip } from "./document";
+
+describe("animated captions", () => {
+  const clip = { text: "Olá pessoal hoje tem", duration: 2, word_starts: [0, 0.4, 1.0, 1.3] };
+
+  it("follows the transcript and covers the whole clip", () => {
+    const spans = wordSpans(clip);
+    expect(spans.map((s) => s[0])).toEqual(["Olá", "pessoal", "hoje", "tem"]);
+    expect(spans[0][1]).toBe(0);
+    expect(spans[3][2]).toBe(2);
+    expect(spans[1][1]).toBe(0.4);
+    expect(activeWord(spans, 0.2)).toBe(0);
+    expect(activeWord(spans, 1.05)).toBe(2);
+  });
+
+  it("spreads time by word length when the text was edited", () => {
+    const spans = wordSpans({ ...clip, text: "Texto novo" });
+    expect(spans.map((s) => s[0])).toEqual(["Texto", "novo"]);
+    expect(spans[1][2]).toBe(2);
+    expect(spans[0][2] - spans[0][1]).toBeGreaterThan(spans[1][2] - spans[1][1]);
+  });
+
+  it("pops from 70% to full size", () => {
+    expect(popScale(0)).toBeCloseTo(0.7);
+    expect(popScale(0.06)).toBeCloseTo(0.85);
+    expect(popScale(1)).toBe(1);
+  });
+
+  it("keeps word timing when a caption is split", () => {
+    let doc = addTextClip(emptyDoc(), "Olá pessoal hoje tem", { trackId: "captions-1", at: 0 })!.doc;
+    const id = clips(doc, "captions-1")[0].id;
+    doc = updateClip(doc, id, { duration: 2, word_starts: [0, 0.4, 1.0, 1.3] } as Partial<TextClip>);
+    const right = splitClip(doc, id, 1)!;
+    const second = clips(right.doc, "captions-1")[1] as TextClip;
+    expect(second.word_starts).toEqual([0, 0, 0, 0.3]);
+    expect(wordSpans(second)[2]).toEqual(["hoje", 0, 0.3]);
   });
 });

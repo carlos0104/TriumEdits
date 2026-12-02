@@ -1,0 +1,98 @@
+# Guia de instalação
+
+Passo a passo para colocar o TriumEdits no ar num servidor seu (ou no seu computador). Leva uns 20 minutos, a maior parte esperando o Docker baixar e montar as imagens.
+
+## 1. O que você precisa
+
+- Um computador ou servidor Linux com **4 vCPU e 8 GB de RAM** (o mínimo confortável para exportar vídeos). Em VPS isso costuma custar entre US$ 20 e 40 por mês; confirme o preço antes de contratar.
+- **Docker** com o plugin **Compose** (`docker compose version` deve responder). No Ubuntu: `curl -fsSL https://get.docker.com | sh`.
+- Uns 20 GB livres em disco, mais o espaço dos seus vídeos.
+
+Nada precisa de GPU.
+
+## 2. Baixar e configurar
+
+```sh
+git clone https://github.com/carlos0104/TriumEdits.git
+cd TriumEdits
+cp .env.example .env
+nano .env
+```
+
+No `.env`, preencha:
+
+| Campo | O que colocar |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Uma senha longa qualquer (só o banco usa) |
+| `TRIUM_LLM_PROVIDER` | `gemini` |
+| `TRIUM_LLM_API_KEY` | Sua chave gratuita do Google AI Studio: https://aistudio.google.com/apikey |
+| `ELEVENLABS_API_KEY` | Opcional, se for usar vozes da ElevenLabs |
+
+O `.env` fica só no servidor. Ele está no `.gitignore` e nunca deve ir para o GitHub.
+
+## 3. Subir
+
+```sh
+docker compose up --build -d
+docker compose ps                       # api, worker, web, db e redis "running"
+curl http://localhost:8080/api/v2/health
+```
+
+## 4. Criar sua conta
+
+Não há cadastro público. Crie as contas pela linha de comando:
+
+```sh
+docker compose exec api python -m trium.cli create-user --email voce@exemplo.com --name "Carlos" --admin
+```
+
+Abra **http://localhost:8000** e entre.
+
+## 5. Acessar de fora (celular, outra rede)
+
+As portas ficam presas em `127.0.0.1` por segurança. Para usar pela internet:
+
+1. Aponte um domínio para o servidor.
+2. Coloque um proxy com HTTPS na frente da porta 8000. O mais simples é o Caddy, com este `Caddyfile`:
+
+   ```
+   seu-dominio.com.br {
+       reverse_proxy 127.0.0.1:8000
+   }
+   ```
+
+3. No `.env`, defina `TRIUM_COOKIE_SECURE=true` e rode `docker compose up -d` de novo.
+
+O Caddy emite o certificado HTTPS sozinho e repassa o endereço original, que a API confere em cada pedido.
+
+## 6. Extras opcionais
+
+- **Voz local gratuita (Kokoro)**: `docker compose --profile kokoro up -d kokoro`.
+- **Transcrição**: na primeira vez que gerar legendas, o servidor baixa o modelo Whisper (`small`, ~500 MB). Fica guardado no volume `models`.
+
+## Atualizar
+
+```sh
+git pull
+docker compose up --build -d
+```
+
+As migrações do banco rodam sozinhas quando a API inicia.
+
+## Backup
+
+Guarde os volumes `db-data` (projetos e contas) e `storage` (arquivos):
+
+```sh
+docker compose exec db pg_dump -U trium trium > backup-$(date +%F).sql
+docker run --rm -v triumedits_storage:/data -v "$PWD":/backup alpine tar czf /backup/arquivos-$(date +%F).tgz -C /data .
+```
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+| --- | --- |
+| Login volta para a tela de entrada | Acessando por HTTP com `TRIUM_COOKIE_SECURE=true`, ou o proxy não repassa o `Host` |
+| "Criar" diz que a IA de texto não está configurada | Faltou `TRIUM_LLM_PROVIDER`/`TRIUM_LLM_API_KEY` no `.env`; rode `docker compose up -d` depois de editar |
+| Exportação parada em "Na fila" | O `worker` não está rodando: `docker compose logs worker` |
+| Legendas automáticas falham | O servidor não consegue baixar o modelo do Hugging Face; verifique a internet do servidor |

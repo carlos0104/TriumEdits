@@ -94,6 +94,14 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Área segura do iPhone (barra inferior e janelas) e cor do navegador
 - [x] Editor de artes e criador já preparados para celular nas Fases 11 e 12
 
+## Fase 15 — Testes, correções e acabamento (concluída)
+
+- [x] Legendas animadas estilo Reels: palavra falada em destaque, uma palavra por vez ou surgir com impacto, com contorno; iguais na prévia e no vídeo exportado
+- [x] App web no Docker Compose (nginx servindo o app e repassando a API no mesmo endereço)
+- [x] Imagens Docker com espelhos oficiais (antes usavam espelhos da China por padrão)
+- [x] Guia de instalação passo a passo (INSTALL.md)
+- [x] Suíte completa de testes da plataforma e do frontend
+
 ## Pendências
 
 - Definir a licença do código próprio.

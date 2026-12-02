@@ -1,5 +1,7 @@
 # Implantação
 
+Passo a passo para leigos: [INSTALL.md](INSTALL.md).
+
 ## Serviços
 
 | Serviço | Imagem / comando | Observação |
@@ -8,6 +10,7 @@
 | `redis` | `redis:7-alpine` | Broker e resultados do Celery |
 | `api` | `backend/Dockerfile` + `uvicorn app.asgi:app` | Roda `alembic upgrade head` ao iniciar |
 | `worker` | mesma imagem + `celery -A trium.jobs.celery_app worker` | Filas `default` e `render` |
+| `web` | `web/Dockerfile` (build do Vite + nginx) | App em `127.0.0.1:8000`; repassa `/api` para a `api` mantendo o `Host` |
 | `kokoro` | `ghcr.io/remsky/kokoro-fastapi-cpu` | Opcional (`--profile kokoro`), voz local gratuita |
 
 ```sh
@@ -18,7 +21,7 @@ curl http://localhost:8080/api/v2/health
 ```
 
 Portas são publicadas só em `127.0.0.1`. Para expor na internet, use um proxy reverso com HTTPS,
-sirva o frontend (`web/dist`) e a API (`/api`) no **mesmo domínio**, repasse o cabeçalho `Host`
+aponte para o serviço `web` (porta 8000), que já serve o app e a API (`/api`) no **mesmo domínio**, repasse o cabeçalho `Host`
 original (a proteção de `Origin` da API compara com ele) e defina `TRIUM_COOKIE_SECURE=true`.
 
 Crie as contas pela linha de comando (não há cadastro público):

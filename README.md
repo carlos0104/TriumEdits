@@ -3,14 +3,14 @@
 Plataforma web de criação audiovisual com IA: edição de vídeo com timeline, artes para redes sociais,
 cortes automáticos, legendas, narração e exportação para Reels, Shorts, TikTok, YouTube e WhatsApp.
 
-> Estado atual: **Fases 5 a 12 prontas.** O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md) e as mudanças em [CHANGELOG.md](CHANGELOG.md).
+> Estado atual: **Fases 5 a 15 prontas.** Para instalar, siga o [guia de instalação](docs/INSTALL.md). O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md) e as mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ## O que já funciona
 
 - **Biblioteca**: envio com progresso, deduplicação, miniaturas, pastas, tags e busca. Os originais nunca são alterados.
 - **Editor de vídeo**: linha do tempo multifaixa, cortes, textos, ajustes, fade, desfazer/refazer e salvamento automático com versões.
-- **Exportação MP4** em segundo plano (três qualidades), com o resultado na Biblioteca.
-- **Automação**: remover silêncios, Reels 9:16 automáticos a partir dos melhores trechos, legendas por palavra (faster-whisper, local) e SRT/VTT.
+- **Exportação MP4 ou WebM** em segundo plano, com presets para Reels, Stories, Feed, WhatsApp Status, YouTube, Shorts e TikTok, prévia das configurações e botão Compartilhar.
+- **Automação**: remover silêncios, Reels 9:16 automáticos a partir dos melhores trechos, legendas por palavra (faster-whisper, local) animadas no estilo Reels e SRT/VTT.
 - **Estúdio de Voz**: ElevenLabs (chave da equipe no servidor), Kokoro e Edge TTS.
 - **Editor de artes**: posts, stories, capas e banners com textos, formas e fotos; exporta PNG/JPG.
 - **Criador automático**: descreva o vídeo (ou cole o roteiro) e receba um projeto montado com cenas, narração e legendas.
@@ -50,7 +50,7 @@ uv run python -m trium.cli create-user --email voce@exemplo.com --name "Seu nome
 cd ../web && npm install && npm run dev   # http://localhost:5173
 ```
 
-Ou tudo em contêineres: `docker compose up --build`. Verifique em `http://localhost:8080/api/v2/health`.
+Ou tudo em contêineres, com o app em http://localhost:8000: `docker compose up --build -d` (veja o [guia de instalação](docs/INSTALL.md)).
 
 Detalhes em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -67,7 +67,7 @@ cd ../web && npm test && npm run typecheck
 
 ## Documentação
 
-[Arquitetura](docs/ARCHITECTURE.md) · [Banco de dados](docs/DATABASE.md) · [API](docs/API.md) ·
+[Instalação](docs/INSTALL.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Banco de dados](docs/DATABASE.md) · [API](docs/API.md) ·
 [Integrações de IA](docs/AI_INTEGRATIONS.md) · [Redes sociais](docs/INTEGRATIONS.md) · [Motor de vídeo](docs/VIDEO_ENGINE.md) ·
 [Implantação](docs/DEPLOYMENT.md) · [Segurança](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) ·
 [Changelog](CHANGELOG.md)

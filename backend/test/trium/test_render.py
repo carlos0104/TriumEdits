@@ -42,7 +42,7 @@ def test_graph_layers_audio_and_fades(tmp_path):
     assert "fade=t=out:st=1.5:d=0.5:alpha=1" in graph and "fade=t=in:st=0:d=0.5:alpha=1" in graph
     assert "scale=1080:608" in graph  # 16:9 fitted into 1080 wide
     assert "amix=inputs=2" in graph
-    assert [c.id for c, _ in plan.text_images] == ["t"]
+    assert [c.id for c, _, _ in plan.text_images] == ["t"]
     assert plan.duration == 3
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { activeClips, clipEnd, transitionOpacity, type Clip, type Doc, type MediaClip, type TextClip } from "./document";
+import { activeClips, activeWord, clipEnd, popScale, transitionOpacity, wordSpans, type Clip, type Doc, type MediaClip, type TextClip } from "./document";
 import type { EditorAsset } from "./types";
 
 type Props = {
@@ -33,6 +33,45 @@ function placement(clip: Clip, width: number, height: number, canvas: Doc["canva
     opacity: t.opacity * opacity,
     transform: `translate(-50%, -50%) rotate(${t.rotation}deg) scale(${t.scale})`,
   };
+}
+
+/** Text with its caption animation at `local` seconds into the clip; drawn the same way as the export. */
+function AnimatedText({ clip, local }: { clip: TextClip; local: number }) {
+  const s = clip.style;
+  const animation = s.animation ?? "none";
+  const box: CSSProperties = {
+    background: s.background ?? "transparent",
+    padding: s.background ? "0.1em 0.3em" : 0,
+    boxDecorationBreak: "clone",
+    WebkitBoxDecorationBreak: "clone",
+  };
+  if (s.outline) {
+    // Pillow draws an 8% stroke centred on the outline; paint-order keeps the fill on top, like the export.
+    box.WebkitTextStroke = `${Math.max(1, Math.round(s.font_size * 0.08)) * 2}px #000`;
+    box.paintOrder = "stroke fill";
+  }
+  const spans = animation === "karaoke" || animation === "word" ? wordSpans(clip) : [];
+  const index = spans.length ? activeWord(spans, local) : -1;
+  let content: React.ReactNode = clip.text;
+  let pop = 1;
+  if (animation === "pop") pop = popScale(local);
+  if (animation === "word" && index >= 0) {
+    content = <span style={{ color: s.highlight ?? "#FACC15" }}>{spans[index][0]}</span>;
+    pop = popScale(local - spans[index][1]);
+  }
+  if (animation === "karaoke" && index >= 0) {
+    content = spans.map(([word], i) => (
+      <span key={i} style={i === index ? { color: s.highlight ?? "#FACC15" } : undefined}>
+        {i > 0 ? " " : ""}
+        {word}
+      </span>
+    ));
+  }
+  return (
+    <span style={{ display: "inline-block", transform: pop < 1 ? `scale(${pop})` : undefined }}>
+      <span style={box}>{content}</span>
+    </span>
+  );
 }
 
 /** Keeps each <video>/<audio> element in step with the timeline clock. */
@@ -123,9 +162,7 @@ export function Preview({ doc, assets, time, playing, selectedId, onSelect }: Pr
               textAlign: s.align,
             }}
           >
-            <span style={{ background: s.background ?? "transparent", padding: s.background ? "0.1em 0.3em" : 0, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
-              {c.text}
-            </span>
+            <AnimatedText clip={c} local={time - c.start} />
           </div>,
         );
         continue;

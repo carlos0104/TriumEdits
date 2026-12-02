@@ -13,7 +13,12 @@ export type TextStyle = {
   background: string | null;
   bold: boolean;
   align: "left" | "center" | "right";
+  /** Animated captions. Optional because documents saved before Phase 15 don't have them. */
+  animation?: TextAnimation;
+  highlight?: string;
+  outline?: boolean;
 };
+export type TextAnimation = "none" | "karaoke" | "word" | "pop";
 
 type ClipBase = { id: string; start: number; duration: number };
 
@@ -28,7 +33,14 @@ export type MediaClip = ClipBase & {
   filters: string[];
 };
 
-export type TextClip = ClipBase & { type: "text"; text: string; style: TextStyle; transform: Transform };
+export type TextClip = ClipBase & {
+  type: "text";
+  text: string;
+  style: TextStyle;
+  transform: Transform;
+  /** When each word starts, in seconds from the clip start (from the transcript). */
+  word_starts?: number[] | null;
+};
 
 export type Clip = MediaClip | TextClip;
 export type TransitionKind = "fade" | "crossfade" | "slide_left" | "slide_up" | "zoom";
@@ -65,7 +77,55 @@ export const defaultTextStyle = (): TextStyle => ({
   background: null,
   bold: true,
   align: "center",
+  animation: "none",
+  highlight: "#FACC15",
+  outline: false,
 });
+
+/** Reels-style captions: big bold words with an outline, the spoken word in yellow. Same as CAPTION_STYLE in automation.py. */
+export const captionStyle = (): TextStyle => ({ ...defaultTextStyle(), font_size: 80, animation: "karaoke", outline: true });
+
+export const POP_FROM = 0.7;
+export const POP_SECONDS = 0.12;
+
+/** Pop-in scale at `local` seconds into a piece (same curve as the export). */
+export const popScale = (local: number) => Math.min(1, POP_FROM + ((1 - POP_FROM) * Math.max(0, local)) / POP_SECONDS);
+
+/**
+ * [word, start, end] relative to the clip. Mirrors TextClip.word_spans() in project_format.py:
+ * transcript timing while it still matches the text, otherwise the duration spread by word length.
+ */
+export function wordSpans(clip: Pick<TextClip, "text" | "duration" | "word_starts">): [string, number, number][] {
+  const tokens = clip.text.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const total = clip.duration;
+  let starts = clip.word_starts ?? null;
+  if (!starts || starts.length !== tokens.length) {
+    const weights = tokens.map((t) => t.length + 2);
+    const whole = weights.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    starts = weights.map((w) => {
+      const s = (total * acc) / whole;
+      acc += w;
+      return s;
+    });
+  }
+  const clamped = starts.map((s) => Math.min(Math.max(0, s), total));
+  clamped[0] = 0;
+  const spans: [string, number, number][] = [];
+  tokens.forEach((token, i) => {
+    const start = Math.max(clamped[i], spans.length ? spans[spans.length - 1][2] : 0);
+    const end = i + 1 === tokens.length ? total : Math.min(total, Math.max(start, clamped[i + 1]));
+    spans.push([token, start, end]);
+  });
+  return spans;
+}
+
+/** Index of the word being spoken `local` seconds into the clip. */
+export function activeWord(spans: [string, number, number][], local: number): number {
+  for (let i = spans.length - 1; i >= 0; i--) if (local >= spans[i][1]) return i;
+  return 0;
+}
 
 let counter = 0;
 export function newId(prefix = "c"): string {
@@ -253,8 +313,15 @@ export function trimClip(doc: Doc, clipId: string, edge: "start" | "end", time: 
     const shift = start - c.start;
     const updated = { ...c, start, duration: round(end - start) };
     if (c.type !== "text" && c.type !== "image") (updated as MediaClip).source_in = round(Math.max(0, c.source_in + shift * c.speed));
+    if (c.type === "text") return shiftWords(updated as TextClip, shift);
     return updated;
   });
+}
+
+/** Keep caption word timing in step when the start of a text clip moves by `by` seconds. */
+function shiftWords(clip: TextClip, by: number): TextClip {
+  if (!clip.word_starts) return clip;
+  return { ...clip, word_starts: clip.word_starts.map((s) => round(Math.max(0, s - by))) };
 }
 
 /** Cut a clip in two at `time` (timeline seconds). */
@@ -268,9 +335,10 @@ export function splitClip(doc: Doc, clipId: string, time: number): { doc: Doc; r
   if (right.type !== "text" && right.type !== "image") {
     (right as MediaClip).source_in = round((clip as MediaClip).source_in + leftDuration * (clip as MediaClip).speed);
   }
+  const rightClip = right.type === "text" ? shiftWords(right, leftDuration) : right;
   const updated = mapTrack(doc, found.track.id, (t) => ({
     ...t,
-    clips: sorted([...t.clips.map((c) => (c.id === clipId ? { ...c, duration: leftDuration } : c)), right]),
+    clips: sorted([...t.clips.map((c) => (c.id === clipId ? { ...c, duration: leftDuration } : c)), rightClip]),
     // A transition after the original clip now follows the right half.
     transitions: t.transitions.map((tr) => (tr.after_clip_id === clipId ? { ...tr, after_clip_id: right.id } : tr)),
   }));
@@ -422,12 +490,14 @@ export function removeSilences(doc: Doc, clipId: string, silences: [number, numb
 
 export type Word = { start: number; end: number; text: string };
 
-export function groupWords(words: Word[], maxWords = 4, maxChars = 28, maxGap = 0.6): Word[] {
-  const cues: Word[] = [];
+export type Cue = Word & { starts: number[] };
+
+export function groupWords(words: Word[], maxWords = 4, maxChars = 28, maxGap = 0.6): Cue[] {
+  const cues: Cue[] = [];
   let current: Word[] = [];
   const flush = () => {
     const text = current.map((w) => w.text.trim()).join(" ").trim();
-    if (text) cues.push({ start: current[0].start, end: current[current.length - 1].end, text });
+    if (text) cues.push({ start: current[0].start, end: current[current.length - 1].end, text, starts: current.map((w) => w.start) });
     current = [];
   };
   for (const word of words) {
@@ -465,8 +535,9 @@ export function addCaptions(doc: Doc, clipId: string, words: Word[]): { doc: Doc
         text: cue.text,
         start: round(a),
         duration: round(b - a),
-        style: { ...defaultTextStyle(), font_size: 76, background: "#000000B3" },
+        style: captionStyle(),
         transform: { ...defaultTransform(), y: 0.72 },
+        word_starts: cue.starts.map((s) => round(Math.max(0, toTimeline(s) - a))),
       };
     })
     .filter((c) => c.duration >= 0.05);

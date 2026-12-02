@@ -10,6 +10,7 @@ class Cue:
     start: float
     end: float
     text: str
+    word_starts: tuple[float, ...] = ()  # absolute start of each word, for animated captions
 
 
 def group_words(words: list[dict], *, max_words: int = 4, max_chars: int = 28, max_gap: float = 0.6) -> list[Cue]:
@@ -21,7 +22,8 @@ def group_words(words: list[dict], *, max_words: int = 4, max_chars: int = 28, m
         if current:
             text = " ".join(w["text"].strip() for w in current).strip()
             if text:
-                cues.append(Cue(round(current[0]["start"], 3), round(current[-1]["end"], 3), text))
+                starts = tuple(round(w["start"], 3) for w in current if w["text"].strip())
+                cues.append(Cue(round(current[0]["start"], 3), round(current[-1]["end"], 3), text, starts))
             current.clear()
 
     for word in words:
@@ -41,7 +43,7 @@ def group_words(words: list[dict], *, max_words: int = 4, max_chars: int = 28, m
     for i, cue in enumerate(cues):
         end = min(cue.end, cues[i + 1].start) if i + 1 < len(cues) else cue.end
         if end - cue.start >= 0.05:
-            fixed.append(Cue(cue.start, round(end, 3), cue.text))
+            fixed.append(Cue(cue.start, round(end, 3), cue.text, cue.word_starts))
     return fixed
 
 

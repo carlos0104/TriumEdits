@@ -105,8 +105,8 @@ def run_export(job_id: uuid.UUID) -> dict:
             extension = "webm" if settings.format == "webm" else "mp4"
             output = tmp_path / f"export.{extension}"
             plan = build_render(doc, media, output, settings=settings, text_dir=tmp_path, ffmpeg="ffmpeg")
-            for clip, png in plan.text_images:
-                render_text(clip, doc.canvas.width, png)
+            for clip, png, active in plan.text_images:
+                render_text(clip, doc.canvas.width, png, active)
             _run_ffmpeg(job_id, plan.args, plan.duration, tmp_path / "ffmpeg.log")
 
             with session_scope() as session:
