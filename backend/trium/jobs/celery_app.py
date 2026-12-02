@@ -28,6 +28,7 @@ def create_celery() -> Celery:
         task_routes={
             "trium.render.*": {"queue": "render"},
             "trium.reels.*": {"queue": "render"},
+            "trium.creator.*": {"queue": "render"},
             "trium.media.transcribe": {"queue": "render"},
         },
         task_always_eager=settings.celery_task_always_eager,

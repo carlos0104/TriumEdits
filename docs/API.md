@@ -74,5 +74,8 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `GET /voice/generations` | Histórico com job e áudio gerado |
 | `GET /design-presets` | Formatos prontos de arte (id, nome, largura, altura) |
 | `POST /projects` com `kind: "design"` | Cria uma arte a partir de `preset` ou `width` + `height` (16–8000 px). O documento é validado pelo formato de arte (`trium/design_format.py`); exportação MP4 e legendas não se aplicam (`422`/`404`) |
+| `GET /creator/status` | Se há modelo de texto configurado e os termos de uso |
+| `POST /creator/plan` | `{prompt, script?, seconds, aspect_ratio, asset_ids?}` → `{title, source, scenes, materials}`. Sem `script` usa o modelo de texto (`409` se não houver; `502` se ele falhar). Não grava nada |
+| `POST /creator/build` | `{title, aspect_ratio, scenes, voice?, captions, music_asset_id?}` → job `creator.build`; o resultado traz `project_id` e `warnings` |
 | `GET /jobs`, `GET /jobs/{id}` | Tarefas do usuário (`active=true` só em andamento) |
 | `GET /dashboard` | Totais reais (projetos, arquivos, bytes), projetos e arquivos recentes, tarefas ativas |

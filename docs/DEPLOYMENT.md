@@ -37,6 +37,9 @@ docker compose exec api python -m trium.cli create-user --email voce@exemplo.com
 | `TRIUM_MAX_UPLOAD_MB` | `2048` | Limite de upload |
 | `TRIUM_COOKIE_SECURE` | `false` | Cookie de sessão só por HTTPS (ligar em produção) |
 | `ELEVENLABS_API_KEY` | vazio | Voz ElevenLabs |
+| `TRIUM_LLM_PROVIDER` | do `config.toml` | IA de texto do criador automático (`gemini`, `ollama`, `openai`, …) |
+| `TRIUM_LLM_API_KEY` | vazio | Chave do provedor de texto (não precisa para `ollama`) |
+| `TRIUM_LLM_MODEL`, `TRIUM_LLM_BASE_URL` | padrão do provedor | Modelo e endereço, se quiser trocar |
 | `TRIUM_WHISPER_MODEL` | `small` | Modelo de transcrição (`base` é mais leve; `medium` mais preciso e ~3× mais lento) |
 | `TRIUM_MODELS_DIR` | `backend/models/trium` | Onde os modelos baixados ficam (montar como volume para não baixar de novo) |
 

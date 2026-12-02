@@ -1,0 +1,294 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import { ArrowDown, ArrowUp, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
+import { api, ApiError, type AspectRatio, type AssetPage, type Job } from "../api";
+import { AspectBox } from "../components/AspectBox";
+import { AssetThumb } from "../components/AssetThumb";
+import { ASPECT_LABELS, formatDuration } from "../format";
+import { useApi } from "../hooks";
+
+type Status = { llm_configured: boolean; llm_reason: string; llm_provider: string | null; usage_terms: string };
+type Scene = { narration: string; headline: string; keywords: string[]; seconds: number; asset_id: string | null };
+type Material = { id: string; kind: string; title: string; tags: string[]; duration: number | null };
+type Plan = { title: string; aspect_ratio: AspectRatio; source: "ai" | "script"; scenes: Scene[]; materials: Material[] };
+type VoiceProvider = { name: string; display_name: string; configured: boolean };
+type VoiceOption = { id: string; name: string; language: string | null };
+type BuildResult = { project_id: string; duration_seconds: number; scenes: number; warnings?: string[] };
+
+const RATIOS: AspectRatio[] = ["9:16", "1:1", "4:5", "16:9"];
+
+export function CreatorPage() {
+  const status = useApi((signal) => api<Status>("/creator/status", { signal }), []);
+  const library = useApi((signal) => api<AssetPage>("/media?limit=200", { signal }), []);
+  const voiceProviders = useApi((signal) => api<VoiceProvider[]>("/voice/providers", { signal }), []);
+
+  const [mode, setMode] = useState<"ai" | "script">("ai");
+  const [prompt, setPrompt] = useState("");
+  const [script, setScript] = useState("");
+  const [ratio, setRatio] = useState<AspectRatio>("9:16");
+  const [seconds, setSeconds] = useState(30);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [error, setError] = useState("");
+
+  const [voiceProvider, setVoiceProvider] = useState("");
+  const [voices, setVoices] = useState<VoiceOption[]>([]);
+  const [voice, setVoice] = useState("");
+  const [captions, setCaptions] = useState(true);
+  const [music, setMusic] = useState("");
+  const [job, setJob] = useState<Job | null>(null);
+
+  const llmReady = status.data?.llm_configured ?? false;
+  useEffect(() => {
+    if (status.data && !status.data.llm_configured) setMode("script");
+  }, [status.data]);
+
+  useEffect(() => {
+    setVoices([]);
+    setVoice("");
+    if (!voiceProvider) return;
+    api<VoiceOption[]>(`/voice/providers/${voiceProvider}/voices`)
+      .then((list) => {
+        setVoices(list);
+        const pt = list.find((v) => v.language?.startsWith("pt")) ?? list[0];
+        if (pt) setVoice(pt.id);
+      })
+      .catch(() => setVoices([]));
+  }, [voiceProvider]);
+
+  const audio = (library.data?.items ?? []).filter((a) => a.kind === "audio" && a.status === "ready");
+  const thumbs = new Map((library.data?.items ?? []).map((a) => [a.id, a]));
+
+  async function makePlan(event: FormEvent) {
+    event.preventDefault();
+    setPlanning(true);
+    setError("");
+    setJob(null);
+    try {
+      const body = mode === "script" ? { prompt, script, seconds, aspect_ratio: ratio } : { prompt, seconds, aspect_ratio: ratio };
+      setPlan(await api<Plan>("/creator/plan", { method: "POST", json: body }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível preparar o roteiro.");
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  function setScene(index: number, patch: Partial<Scene>) {
+    if (!plan) return;
+    setPlan({ ...plan, scenes: plan.scenes.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+  }
+
+  function moveScene(index: number, delta: number) {
+    if (!plan) return;
+    const scenes = [...plan.scenes];
+    const [scene] = scenes.splice(index, 1);
+    scenes.splice(Math.max(0, Math.min(scenes.length, index + delta)), 0, scene);
+    setPlan({ ...plan, scenes });
+  }
+
+  async function build() {
+    if (!plan) return;
+    setError("");
+    try {
+      const chosen = voices.find((v) => v.id === voice);
+      let current = await api<Job>("/creator/build", {
+        method: "POST",
+        json: {
+          title: plan.title,
+          aspect_ratio: plan.aspect_ratio,
+          source: plan.source,
+          scenes: plan.scenes.filter((s) => s.narration.trim() || s.headline.trim()),
+          voice: voiceProvider && voice ? { provider: voiceProvider, voice_id: voice, voice_name: chosen?.name } : null,
+          captions,
+          music_asset_id: music || null,
+        },
+      });
+      setJob(current);
+      while (current.status === "queued" || current.status === "running") {
+        await new Promise((r) => setTimeout(r, 1500));
+        current = await api<Job>(`/jobs/${current.id}`);
+        setJob(current);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Falha ao montar o vídeo.");
+    }
+  }
+
+  const building = job && (job.status === "queued" || job.status === "running");
+  const result = job?.status === "succeeded" ? (job as Job & { result: BuildResult }).result : null;
+  const estimated = plan ? plan.scenes.reduce((sum, s) => sum + (s.seconds || 0), 0) : 0;
+
+  return (
+    <div className="page">
+      <header className="page__header">
+        <div>
+          <h1>Criar com IA</h1>
+          <p className="muted">Descreva o vídeo. A plataforma escreve o roteiro, escolhe arquivos da sua Biblioteca, narra e monta um projeto que você termina no editor.</p>
+        </div>
+      </header>
+
+      <form className="panel stack" onSubmit={makePlan}>
+        <h2>1. O que você quer criar</h2>
+        <div className="segmented" role="radiogroup" aria-label="Como fazer o roteiro">
+          <button type="button" role="radio" aria-checked={mode === "ai"} className={mode === "ai" ? "segmented__on" : ""} onClick={() => setMode("ai")} disabled={!llmReady}>
+            A IA escreve o roteiro
+          </button>
+          <button type="button" role="radio" aria-checked={mode === "script"} className={mode === "script" ? "segmented__on" : ""} onClick={() => setMode("script")}>
+            Eu escrevo o roteiro
+          </button>
+        </div>
+        {status.data && !llmReady && <p className="small muted">{status.data.llm_reason}</p>}
+        <label className="field">
+          <span>{mode === "ai" ? "Descreva o vídeo" : "Nome do vídeo"}</span>
+          {mode === "ai" ? (
+            <textarea className="textarea" rows={3} maxLength={2000} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Ex.: Vídeo de divulgação da feira de inverno da escola, animado, chamando as famílias." />
+          ) : (
+            <input maxLength={200} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Ex.: Feira de inverno" />
+          )}
+        </label>
+        {mode === "script" && (
+          <label className="field">
+            <span>Roteiro (cada frase vira parte de uma cena)</span>
+            <textarea className="textarea" rows={6} maxLength={8000} value={script} onChange={(e) => setScript(e.target.value)} />
+          </label>
+        )}
+        <fieldset className="ratio-picker">
+          <legend>Formato</legend>
+          {RATIOS.map((r) => (
+            <label key={r} className={r === ratio ? "ratio ratio--active" : "ratio"}>
+              <input type="radio" name="ratio" value={r} checked={r === ratio} onChange={() => setRatio(r)} />
+              <AspectBox ratio={r} size={36} />
+              <span>{ASPECT_LABELS[r]}</span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === "ai" && (
+          <label className="slider">
+            <span>Duração</span>
+            <input type="range" min={10} max={120} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} />
+            <output>{seconds} s</output>
+          </label>
+        )}
+        {mode === "ai" && status.data && <p className="small muted">{status.data.usage_terms}</p>}
+        {error && !plan && <p role="alert" className="form-error">{error}</p>}
+        <div className="row row--end">
+          <button type="submit" className="button button--primary"
+            disabled={planning || (mode === "ai" ? !prompt.trim() || !llmReady : !script.trim())}>
+            {planning ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wand2 size={16} aria-hidden="true" />}
+            {mode === "ai" ? " Escrever roteiro" : " Dividir em cenas"}
+          </button>
+        </div>
+      </form>
+
+      {plan && (
+        <section className="panel stack" aria-label="Roteiro">
+          <h2>2. Revise o roteiro</h2>
+          <label className="field">
+            <span>Nome do projeto</span>
+            <input maxLength={255} value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
+          </label>
+          <p className="small muted">
+            {plan.scenes.length} cenas · cerca de {formatDuration(estimated)}
+            {plan.source === "ai" && " · textos entre [colchetes] são para você completar"}
+          </p>
+          <ol className="scene-list">
+            {plan.scenes.map((scene, i) => {
+              const asset = scene.asset_id ? thumbs.get(scene.asset_id) : undefined;
+              return (
+                <li key={i} className="scene">
+                  <div className="scene__thumb">{asset ? <AssetThumb asset={asset} /> : <span className="muted small">Sem visual</span>}</div>
+                  <div className="stack">
+                    <div className="row row--between">
+                      <strong>Cena {i + 1}</strong>
+                      <div className="row">
+                        <button type="button" className="icon-button" aria-label={`Subir cena ${i + 1}`} onClick={() => moveScene(i, -1)} disabled={i === 0}><ArrowUp size={16} /></button>
+                        <button type="button" className="icon-button" aria-label={`Descer cena ${i + 1}`} onClick={() => moveScene(i, 1)} disabled={i === plan.scenes.length - 1}><ArrowDown size={16} /></button>
+                        <button type="button" className="icon-button" aria-label={`Remover cena ${i + 1}`} onClick={() => setPlan({ ...plan, scenes: plan.scenes.filter((_, j) => j !== i) })} disabled={plan.scenes.length === 1}><Trash2 size={16} /></button>
+                      </div>
+                    </div>
+                    <label className="field">
+                      <span>Narração</span>
+                      <textarea className="textarea" rows={2} maxLength={600} value={scene.narration} onChange={(e) => setScene(i, { narration: e.target.value })} />
+                    </label>
+                    <div className="row">
+                      <label className="field">
+                        <span>Título na tela</span>
+                        <input maxLength={80} value={scene.headline} onChange={(e) => setScene(i, { headline: e.target.value })} placeholder="(opcional)" />
+                      </label>
+                      <label className="field">
+                        <span>Visual</span>
+                        <select value={scene.asset_id ?? ""} onChange={(e) => setScene(i, { asset_id: e.target.value || null })}>
+                          <option value="">Sem foto ou vídeo</option>
+                          {plan.materials.map((m) => (
+                            <option key={m.id} value={m.id}>{m.kind === "video" ? "🎬" : "🖼"} {m.title}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="row">
+            <button type="button" className="button" onClick={() => setPlan({ ...plan, scenes: [...plan.scenes, { narration: "", headline: "", keywords: [], seconds: 4, asset_id: null }] })} disabled={plan.scenes.length >= 20}>
+              <Plus size={16} aria-hidden="true" /> Adicionar cena
+            </button>
+          </div>
+          {plan.materials.length === 0 && <p className="small bad">Sua Biblioteca não tem fotos nem vídeos: o vídeo sairá só com fundo e textos.</p>}
+
+          <h2>3. Voz, legendas e música</h2>
+          <div className="row">
+            <label className="field">
+              <span>Narração</span>
+              <select value={voiceProvider} onChange={(e) => setVoiceProvider(e.target.value)}>
+                <option value="">Sem narração</option>
+                {(voiceProviders.data ?? []).filter((p) => p.configured).map((p) => <option key={p.name} value={p.name}>{p.display_name}</option>)}
+              </select>
+            </label>
+            {voiceProvider && (
+              <label className="field">
+                <span>Voz</span>
+                <select value={voice} onChange={(e) => setVoice(e.target.value)}>
+                  {voices.map((v) => <option key={v.id} value={v.id}>{v.name}{v.language ? ` (${v.language})` : ""}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="field">
+              <span>Música de fundo</span>
+              <select value={music} onChange={(e) => setMusic(e.target.value)}>
+                <option value="">Sem música</option>
+                {audio.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="field field--inline">
+            <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />
+            <span>Legendas</span>
+          </label>
+          {error && <p role="alert" className="form-error">{error}</p>}
+          {job?.status === "failed" && <p role="alert" className="form-error">{job.error_message}</p>}
+          <div className="row row--end">
+            <button type="button" className="button button--primary" onClick={() => void build()} disabled={!!building || !plan.title.trim() || (voiceProvider !== "" && !voice)}>
+              {building ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wand2 size={16} aria-hidden="true" />} Montar vídeo
+            </button>
+          </div>
+          {building && <p className="small muted" role="status">Montando… {Math.round((job?.progress ?? 0) * 100)}%</p>}
+        </section>
+      )}
+
+      {result && (
+        <section className="panel stack" aria-label="Vídeo montado">
+          <h2>Pronto: {result.scenes} cenas, {formatDuration(result.duration_seconds)}</h2>
+          {result.warnings?.map((w) => <p key={w} className="small bad">{w}</p>)}
+          <p className="muted small">O projeto é editável: troque visuais, ajuste textos e exporte quando quiser.</p>
+          <div className="row">
+            <Link className="button button--primary" to={`/projetos/${result.project_id}/editar`}>Abrir no editor</Link>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

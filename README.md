@@ -3,7 +3,7 @@
 Plataforma web de criação audiovisual com IA: edição de vídeo com timeline, artes para redes sociais,
 cortes automáticos, legendas, narração e exportação para Reels, Shorts, TikTok, YouTube e WhatsApp.
 
-> Estado atual: **Fases 5 a 11 prontas.** O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md) e as mudanças em [CHANGELOG.md](CHANGELOG.md).
+> Estado atual: **Fases 5 a 12 prontas.** O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md) e as mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ## O que já funciona
 
@@ -13,6 +13,7 @@ cortes automáticos, legendas, narração e exportação para Reels, Shorts, Tik
 - **Automação**: remover silêncios, Reels 9:16 automáticos a partir dos melhores trechos, legendas por palavra (faster-whisper, local) e SRT/VTT.
 - **Estúdio de Voz**: ElevenLabs (chave da equipe no servidor), Kokoro e Edge TTS.
 - **Editor de artes**: posts, stories, capas e banners com textos, formas e fotos; exporta PNG/JPG.
+- **Criador automático**: descreva o vídeo (ou cole o roteiro) e receba um projeto montado com cenas, narração e legendas.
 - Login por conta (sem cadastro público), layout para computador e celular.
 
 ## Estrutura do repositório
