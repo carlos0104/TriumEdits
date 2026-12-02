@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { AspectBox } from "../components/AspectBox";
 import { AssetThumb } from "../components/AssetThumb";
 import { NewProjectDialog } from "../components/NewProjectDialog";
-import { formatBytes, formatDuration, formatWhen } from "../format";
+import { formatBytes, formatWhen, projectMeta } from "../format";
 import { useApi } from "../hooks";
 import { HealthPanel } from "../HealthPanel";
 
@@ -96,7 +96,7 @@ export function DashboardPage() {
                       <AspectBox ratio={p.aspect_ratio} />
                       <span className="project-card__title">{p.title}</span>
                       <span className="muted small">
-                        {p.aspect_ratio} · {p.duration_seconds ? formatDuration(p.duration_seconds) : "vazio"} · {formatWhen(p.updated_at)}
+                        {projectMeta(p)} · {formatWhen(p.updated_at)}
                       </span>
                     </Link>
                   </li>

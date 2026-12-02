@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
-import type { Doc } from "./document";
 
 export type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 
@@ -11,7 +10,7 @@ type SaveOut = { revision: number; updated_at: string };
  * Uses the revision number it last saw, so a save from another tab is detected (409)
  * instead of silently overwritten.
  */
-export function useAutosave(projectId: string, doc: Doc, version: number, initialRevision: number, delayMs = 1500) {
+export function useAutosave<D>(projectId: string, doc: D, version: number, initialRevision: number, delayMs = 1500) {
   const [state, setState] = useState<SaveState>("saved");
   const [message, setMessage] = useState("");
   const revision = useRef(initialRevision);

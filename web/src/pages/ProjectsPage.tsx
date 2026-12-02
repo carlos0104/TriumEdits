@@ -4,7 +4,7 @@ import { Plus, Search } from "lucide-react";
 import { api, type ProjectPage } from "../api";
 import { AspectBox } from "../components/AspectBox";
 import { NewProjectDialog } from "../components/NewProjectDialog";
-import { formatDuration, formatWhen } from "../format";
+import { formatWhen, projectMeta } from "../format";
 import { useApi } from "../hooks";
 
 export function ProjectsPage() {
@@ -41,7 +41,7 @@ export function ProjectsPage() {
                 <AspectBox ratio={p.aspect_ratio} />
                 <span className="project-card__title">{p.title}</span>
                 <span className="muted small">
-                  {p.aspect_ratio} · {p.duration_seconds ? formatDuration(p.duration_seconds) : "vazio"} · versão {p.revision}
+                  {projectMeta(p)} · versão {p.revision}
                 </span>
                 <span className="muted small">Editado {formatWhen(p.updated_at)}</span>
               </Link>

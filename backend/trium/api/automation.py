@@ -15,7 +15,7 @@ from trium.api.jobs import JobOut, job_out
 from trium.api.media import get_owned_asset
 from trium.api.projects import _owned_project
 from trium.captions import Cue, to_srt, to_vtt
-from trium.db.models import Job, JobStatus, MediaAsset, MediaKind, MediaStatus, ProjectRevision, User
+from trium.db.models import Job, JobStatus, MediaAsset, MediaKind, MediaStatus, ProjectKind, ProjectRevision, User
 from trium.jobs import service
 from trium.project_format import ProjectDocument, TextClip
 
@@ -148,6 +148,8 @@ def project_captions(project_id: uuid.UUID, fmt: str, user: CurrentUser, db: Db)
     if fmt not in ("srt", "vtt"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Formato não suportado.")
     project = _owned_project(db, user, project_id)
+    if project.kind != ProjectKind.VIDEO:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "O projeto não tem legendas.")
     revision = db.get(ProjectRevision, project.current_revision_id)
     cues = _cues(ProjectDocument.model_validate(revision.document))
     if not cues:

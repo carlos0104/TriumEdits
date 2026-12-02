@@ -1,17 +1,16 @@
 import { useCallback, useReducer } from "react";
-import type { Doc } from "./document";
 
 const LIMIT = 200;
 
-type State = { past: Doc[]; present: Doc; future: Doc[]; lastKey: string | null; version: number };
+type State<D> = { past: D[]; present: D; future: D[]; lastKey: string | null; version: number };
 
-type Action =
-  | { type: "commit"; doc: Doc; key?: string }
+type Action<D> =
+  | { type: "commit"; doc: D; key?: string }
   | { type: "undo" }
   | { type: "redo" }
-  | { type: "reset"; doc: Doc };
+  | { type: "reset"; doc: D };
 
-export function historyReducer(state: State, action: Action): State {
+export function historyReducer<D>(state: State<D>, action: Action<D>): State<D> {
   switch (action.type) {
     case "commit": {
       if (action.doc === state.present) return state;
@@ -35,16 +34,16 @@ export function historyReducer(state: State, action: Action): State {
   }
 }
 
-export function useHistory(initial: Doc) {
-  const [state, dispatch] = useReducer(historyReducer, { past: [], present: initial, future: [], lastKey: null, version: 0 });
+export function useHistory<D>(initial: D) {
+  const [state, dispatch] = useReducer(historyReducer<D>, { past: [], present: initial, future: [], lastKey: null, version: 0 });
   return {
     doc: state.present,
     version: state.version,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
-    commit: useCallback((doc: Doc, key?: string) => dispatch({ type: "commit", doc, key }), []),
+    commit: useCallback((doc: D, key?: string) => dispatch({ type: "commit", doc, key }), []),
     undo: useCallback(() => dispatch({ type: "undo" }), []),
     redo: useCallback(() => dispatch({ type: "redo" }), []),
-    reset: useCallback((doc: Doc) => dispatch({ type: "reset", doc }), []),
+    reset: useCallback((doc: D) => dispatch({ type: "reset", doc }), []),
   };
 }

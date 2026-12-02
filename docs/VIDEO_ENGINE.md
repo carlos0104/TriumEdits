@@ -38,6 +38,13 @@
   em escala "cobrir" (sem barras) e, se houver transcrição, legendas na faixa de legendas a 72% da altura. Cada Reel é um projeto normal, editável e exportável.
 - **Legendas** viram itens de texto comuns; SRT/VTT saem da mesma faixa.
 
+## Editor de artes (Fase 11)
+
+- Documento próprio (`trium/design_format.py` e `web/src/design/document.ts`): tela em pixels, camadas de imagem, texto e forma desenhadas em ordem, cada uma com caixa (x, y, largura, altura), rotação em torno do centro e opacidade.
+- Um único desenhista em Canvas 2D (`web/src/design/render.ts`) faz a prévia e o arquivo exportado, então o PNG/JPG sai igual à tela.
+- As fontes vêm empacotadas com o app (`@fontsource`, licença OFL); o editor espera todas carregarem antes de desenhar ou exportar.
+- Ajustes de cor das fotos usam `ctx.filter`, que o Safari ainda não aplica no canvas; nesse navegador a foto sai sem o ajuste.
+
 ## Planejado
 
 1. Proxies de baixa resolução gerados na importação, para o preview no navegador.
