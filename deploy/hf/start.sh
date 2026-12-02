@@ -14,11 +14,18 @@ export TRIUM_STORAGE_ROOT="$DATA/storage"
 export TRIUM_MODELS_DIR="$DATA/models"
 export HF_HOME="$DATA/models/hf"
 # The browser reaches the app over HTTPS through the host's proxy; accept that address.
+# Codespaces does not always pass its name to startup commands; it is also kept in this file.
+CS_ENV=/workspaces/.codespaces/shared/.env
+if [ -z "${CODESPACE_NAME:-}" ] && [ -r "$CS_ENV" ]; then
+  CODESPACE_NAME="$(sed -n 's/^CODESPACE_NAME=//p' "$CS_ENV" | tr -d '"\r')"
+  GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN="${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-$(sed -n 's/^GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN=//p' "$CS_ENV" | tr -d '"\r')}"
+fi
 if [ -n "${SPACE_HOST:-}" ]; then
   export CORS_ALLOWED_ORIGINS="https://${SPACE_HOST}"
 elif [ -n "${CODESPACE_NAME:-}" ]; then
   export CORS_ALLOWED_ORIGINS="https://${CODESPACE_NAME}-7860.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 fi
+echo "== endereço aceito: ${CORS_ALLOWED_ORIGINS:-(mesmo endereço do pedido)}"
 
 echo "== banco de dados"
 # A pid file left by an abrupt stop blocks the start; remove it only if no server is running.
