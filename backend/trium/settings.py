@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -41,6 +42,11 @@ class Settings(BaseSettings):
     cookie_secure: bool = Field(
         default=False,
         description="Send the session cookie only over HTTPS. Enable in production.",
+    )
+    cookie_samesite: Literal["lax", "strict", "none"] = Field(
+        default="lax",
+        description="SameSite of the session cookie. 'none' (needs cookie_secure) lets the app work inside "
+        "another site's frame, e.g. the Hugging Face Space page.",
     )
     whisper_model: str = Field(
         default="small",
