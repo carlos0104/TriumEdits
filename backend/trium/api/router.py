@@ -17,6 +17,13 @@ from trium.settings import get_settings
 router = APIRouter(prefix="/api/v2", tags=["platform"])
 
 
+def _include_feature_routers() -> None:
+    from trium.api import auth, dashboard, jobs, media, projects
+
+    for module in (auth, media, projects, jobs, dashboard):
+        router.include_router(module.router)
+
+
 class ComponentHealth(BaseModel):
     ok: bool
     detail: str = ""
@@ -116,3 +123,6 @@ def list_providers() -> list[ProviderOut]:
             )
         )
     return result
+
+
+_include_feature_routers()

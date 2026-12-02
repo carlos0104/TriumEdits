@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import tempfile
 import uuid
 from decimal import Decimal
+from pathlib import Path
 
 from celery import shared_task
 from loguru import logger
@@ -9,7 +11,9 @@ from loguru import logger
 from trium.db.models import Blob, MediaAsset, MediaStatus
 from trium.db.session import session_scope
 from trium.jobs import service
+from trium.media.library import store_derived_file
 from trium.media.probe import ProbeError, probe
+from trium.media.thumbnails import ThumbnailError, make_thumbnail
 from trium.settings import get_settings
 from trium.storage import get_blob_store
 
@@ -41,7 +45,22 @@ def probe_media(job_id: str) -> dict:
         return {"status": "failed"}
 
     with session_scope() as session:
+        service.report_progress(session, jid, 0.6, stage="thumbnail")
+    thumbnail_sha256 = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="trium-thumb-") as tmp:
+            thumb = make_thumbnail(
+                path, Path(tmp) / "thumb.jpg", kind=result.kind, duration_seconds=result.duration_seconds
+            )
+            with session_scope() as session:
+                thumbnail_sha256 = store_derived_file(session, get_blob_store(), thumb, "image/jpeg")
+    except ThumbnailError as exc:
+        # Audio has no thumbnail; a failed preview must not fail the import.
+        logger.info(f"no thumbnail for job {job_id}: {exc}")
+
+    with session_scope() as session:
         asset = session.get(MediaAsset, asset_id)
+        asset.thumbnail_sha256 = thumbnail_sha256
         asset.kind = result.kind
         asset.duration_seconds = (
             Decimal(str(round(result.duration_seconds, 3))) if result.duration_seconds is not None else None

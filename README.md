@@ -33,6 +33,13 @@ uv run uvicorn app.asgi:app --port 8080
 uv run celery -A trium.jobs.celery_app worker --queues=default,render --concurrency=2
 ```
 
+Crie sua conta e abra o app web:
+
+```sh
+uv run python -m trium.cli create-user --email voce@exemplo.com --name "Seu nome" --admin
+cd ../web && npm install && npm run dev   # http://localhost:5173
+```
+
 Ou tudo em contêineres: `docker compose up --build`. Verifique em `http://localhost:8080/api/v2/health`.
 
 Detalhes em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -45,6 +52,7 @@ export TRIUM_TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/triu
 export TRIUM_TEST_REDIS_URL=redis://localhost:6379/15
 uv run pytest test/trium        # plataforma
 uv run pytest test               # tudo, incluindo os testes do MoneyPrinterTurbo
+cd ../web && npm test && npm run typecheck
 ```
 
 ## Documentação
