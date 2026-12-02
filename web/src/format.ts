@@ -48,3 +48,9 @@ export const ASPECT_LABELS: Record<string, string> = {
   "4:5": "Retrato 4:5 · Feed",
   "16:9": "Horizontal 16:9 · YouTube",
 };
+
+/** Short description of a project for cards: "Arte · 1:1" or "9:16 · 0:42". */
+export function projectMeta(p: { kind: string; aspect_ratio: string; duration_seconds: number }): string {
+  if (p.kind === "design") return `Arte · ${p.aspect_ratio}`;
+  return `${p.aspect_ratio} · ${p.duration_seconds ? formatDuration(p.duration_seconds) : "vazio"}`;
+}

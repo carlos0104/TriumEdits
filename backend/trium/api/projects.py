@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, ValidationError
@@ -27,6 +27,7 @@ from trium.db.models import (
 from trium.api.jobs import JobOut, job_out
 from trium.api.media import AssetOut, asset_out, get_owned_asset
 from trium.jobs import service
+from trium.design_format import PRESETS, DesignDocument, new_design
 from trium.project_format import SCHEMA_VERSION, AspectRatio, ProjectDocument, new_document
 from trium.render.graph import QUALITIES, SUPPORTED_TRANSITIONS
 
@@ -35,8 +36,20 @@ router = APIRouter(tags=["projects"])
 
 class ProjectCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
+    kind: Literal["video", "design"] = "video"
     aspect_ratio: AspectRatio = "9:16"
     fps: float = Field(default=30, gt=0, le=120)
+    # Designs: a preset name from /design-presets, or width and height in pixels.
+    preset: str | None = Field(default=None, max_length=40)
+    width: int | None = Field(default=None, ge=16, le=8000)
+    height: int | None = Field(default=None, ge=16, le=8000)
+
+
+class DesignPreset(BaseModel):
+    id: str
+    label: str
+    width: int
+    height: int
 
 
 class ProjectPatch(BaseModel):
@@ -92,14 +105,21 @@ def _owned_project(db: Session, user: User, project_id: uuid.UUID, *, lock: bool
     return project
 
 
+def parse_document(kind: ProjectKind, document: dict) -> ProjectDocument | DesignDocument:
+    """Validate a stored or submitted document against its project kind."""
+    model = DesignDocument if kind == ProjectKind.DESIGN else ProjectDocument
+    return model.model_validate(document)
+
+
 def _summary(project: Project, revision: ProjectRevision) -> dict:
-    doc = revision.document
+    doc = parse_document(project.kind, revision.document)
+    is_design = isinstance(doc, DesignDocument)
     return dict(
         id=project.id,
         title=project.title,
         kind=project.kind.value,
-        aspect_ratio=doc.get("canvas", {}).get("aspect_ratio", "9:16"),
-        duration_seconds=ProjectDocument.model_validate(doc).duration,
+        aspect_ratio=doc.aspect_label() if is_design else doc.canvas.aspect_ratio,
+        duration_seconds=0.0 if is_design else doc.duration,
         revision=revision.number,
         created_at=project.created_at,
         updated_at=project.updated_at,
@@ -141,12 +161,24 @@ def list_projects(
     return ProjectPage(items=[ProjectSummary(**_summary(p, r)) for p, r in rows], total=total or 0)
 
 
-@router.post("/projects", response_model=ProjectOut, status_code=201, summary="Create a video project")
+@router.get("/design-presets", response_model=list[DesignPreset])
+def design_presets(user: CurrentUser) -> list[DesignPreset]:
+    return [DesignPreset(id=k, label=label, width=w, height=h) for k, (label, w, h) in PRESETS.items()]
+
+
+@router.post("/projects", response_model=ProjectOut, status_code=201, summary="Create a video or design project")
 def create_project(body: ProjectCreate, user: CurrentUser, db: Db) -> ProjectOut:
-    project = Project(owner_id=user.id, kind=ProjectKind.VIDEO, title=body.title.strip())
+    if body.kind == "design":
+        if body.preset not in PRESETS and not (body.width and body.height):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Escolha um formato ou informe largura e altura.")
+        document = new_design(body.preset, body.width, body.height).model_dump(mode="json")
+        kind = ProjectKind.DESIGN
+    else:
+        document = new_document(body.aspect_ratio, body.fps).model_dump(mode="json")
+        kind = ProjectKind.VIDEO
+    project = Project(owner_id=user.id, kind=kind, title=body.title.strip())
     db.add(project)
     db.flush()
-    document = new_document(body.aspect_ratio, body.fps).model_dump(mode="json")
     revision = ProjectRevision(
         project_id=project.id,
         number=1,
@@ -158,7 +190,7 @@ def create_project(body: ProjectCreate, user: CurrentUser, db: Db) -> ProjectOut
     db.add(revision)
     db.flush()
     project.current_revision_id = revision.id
-    _log(db, user, project, "project.created", revision.id, aspect_ratio=body.aspect_ratio)
+    _log(db, user, project, "project.created", revision.id, kind=kind.value, canvas=document["canvas"])
     db.commit()
     return ProjectOut(**_summary(project, revision), document=document)
 
@@ -172,14 +204,14 @@ def get_project(project_id: uuid.UUID, user: CurrentUser, db: Db) -> ProjectOut:
 
 @router.put("/projects/{project_id}/document", response_model=SaveOut, summary="Save a new revision")
 def save_document(project_id: uuid.UUID, body: SaveIn, user: CurrentUser, db: Db) -> SaveOut:
+    project = _owned_project(db, user, project_id, lock=True)  # serialises concurrent saves
     try:
-        document = ProjectDocument.model_validate(body.document)
+        document = parse_document(project.kind, body.document)
     except ValidationError as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             {"message": "Documento do projeto inválido.", "errors": exc.errors(include_url=False, include_input=False, include_context=False)},
         ) from None
-    project = _owned_project(db, user, project_id, lock=True)  # serialises concurrent saves
     current = db.get(ProjectRevision, project.current_revision_id)
     if body.base_revision != current.number:
         raise HTTPException(
@@ -305,6 +337,8 @@ def _export_out(db: Session, user: User, export: Export) -> ExportOut:
 @router.post("/projects/{project_id}/exports", response_model=ExportOut, status_code=201, summary="Export the saved version to MP4")
 def create_export(project_id: uuid.UUID, body: ExportIn, user: CurrentUser, db: Db) -> ExportOut:
     project = _owned_project(db, user, project_id)
+    if project.kind != ProjectKind.VIDEO:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Artes são exportadas em PNG ou JPG pelo editor de design.")
     revision = db.get(ProjectRevision, project.current_revision_id)
     document = ProjectDocument.model_validate(revision.document)
     if document.duration <= 0:

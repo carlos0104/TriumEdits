@@ -72,5 +72,7 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `GET /voice/providers/{name}/voices` | Vozes do provedor |
 | `POST /voice/generations` | `{provider, voice_id, voice_name?, text (até 5000), rate}` → `202`; provedor sem configuração → `409` |
 | `GET /voice/generations` | Histórico com job e áudio gerado |
+| `GET /design-presets` | Formatos prontos de arte (id, nome, largura, altura) |
+| `POST /projects` com `kind: "design"` | Cria uma arte a partir de `preset` ou `width` + `height` (16–8000 px). O documento é validado pelo formato de arte (`trium/design_format.py`); exportação MP4 e legendas não se aplicam (`422`/`404`) |
 | `GET /jobs`, `GET /jobs/{id}` | Tarefas do usuário (`active=true` só em andamento) |
 | `GET /dashboard` | Totais reais (projetos, arquivos, bytes), projetos e arquivos recentes, tarefas ativas |

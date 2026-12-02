@@ -3,8 +3,17 @@
 Plataforma web de criação audiovisual com IA: edição de vídeo com timeline, artes para redes sociais,
 cortes automáticos, legendas, narração e exportação para Reels, Shorts, TikTok, YouTube e WhatsApp.
 
-> Estado atual: **Fase 5 — estrutura do projeto e banco de dados.** Ainda não há interface de edição.
-> O que já funciona está listado em [CHANGELOG.md](CHANGELOG.md); o plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+> Estado atual: **Fases 5 a 11 prontas.** O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md) e as mudanças em [CHANGELOG.md](CHANGELOG.md).
+
+## O que já funciona
+
+- **Biblioteca**: envio com progresso, deduplicação, miniaturas, pastas, tags e busca. Os originais nunca são alterados.
+- **Editor de vídeo**: linha do tempo multifaixa, cortes, textos, ajustes, fade, desfazer/refazer e salvamento automático com versões.
+- **Exportação MP4** em segundo plano (três qualidades), com o resultado na Biblioteca.
+- **Automação**: remover silêncios, Reels 9:16 automáticos a partir dos melhores trechos, legendas por palavra (faster-whisper, local) e SRT/VTT.
+- **Estúdio de Voz**: ElevenLabs (chave da equipe no servidor), Kokoro e Edge TTS.
+- **Editor de artes**: posts, stories, capas e banners com textos, formas e fotos; exporta PNG/JPG.
+- Login por conta (sem cadastro público), layout para computador e celular.
 
 ## Estrutura do repositório
 
@@ -13,7 +22,7 @@ cortes automáticos, legendas, narração e exportação para Reels, Shorts, Tik
 | `backend/app/` | Backend do [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) (MIT), mantido como motor de mídia e IA: TTS, legendas, LLM, render |
 | `backend/trium/` | Código novo da plataforma: banco, armazenamento, filas, provedores de IA, API `/api/v2` |
 | `backend/test/trium/` | Testes da plataforma |
-| `web/` | Frontend React + TypeScript (Fase 6 em diante) |
+| `web/` | Frontend React + TypeScript |
 | `docs/` | Documentação técnica |
 
 O código novo fica em `trium/`, separado de `app/`, para que correções do projeto original possam ser

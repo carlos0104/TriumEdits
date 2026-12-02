@@ -1,6 +1,13 @@
 # Changelog
 
-## [Não lançado] — Fases 9 e 10
+## [Não lançado] — Fase 11
+
+### Adicionado
+- Editor de artes: posts, stories, capas, banners e folhetos com textos, formas e fotos, guias, alinhamento, camadas, modelos iniciais e exportação PNG/JPG (download ou Biblioteca).
+- 8 fontes livres embutidas no app (Inter, Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Pacifico).
+- `GET /design-presets` e projetos com `kind: "design"`.
+
+## [Fases 9 e 10]
 
 ### Adicionado
 - Análise de vídeo com FFmpeg (silêncios, cortes de cena, energia) e "Remover silêncios" no editor.

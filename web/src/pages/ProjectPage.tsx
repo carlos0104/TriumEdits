@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Clapperboard, Pencil, Trash2 } from "lucide-react";
-import { api, ApiError, type Project, type Revision } from "../api";
+import { ArrowLeft, Clapperboard, Palette, Pencil, Trash2 } from "lucide-react";
+import { api, ApiError, editorPath, isDesignDocument, type Project, type Revision } from "../api";
 import { AspectBox } from "../components/AspectBox";
 import { Modal } from "../components/Modal";
 import { formatDuration, formatWhen } from "../format";
@@ -66,14 +66,16 @@ export function ProjectPage() {
           <div>
             <h1>{p.title}</h1>
             <p className="muted">
-              {p.document.canvas.width}×{p.document.canvas.height} · {p.document.canvas.fps} fps ·{" "}
-              {p.duration_seconds ? formatDuration(p.duration_seconds) : "sem conteúdo ainda"} · versão {p.revision}
+              {isDesignDocument(p.document)
+                ? `Arte · ${p.document.canvas.width}×${p.document.canvas.height} px · ${p.document.layers.length} camada(s)`
+                : `${p.document.canvas.width}×${p.document.canvas.height} · ${p.document.canvas.fps} fps · ${p.duration_seconds ? formatDuration(p.duration_seconds) : "sem conteúdo ainda"}`}{" "}
+              · versão {p.revision}
             </p>
           </div>
         </div>
         <div className="row">
-          <Link to={`/projetos/${p.id}/editar`} className="button button--primary">
-            <Clapperboard size={16} aria-hidden="true" /> Abrir no editor
+          <Link to={editorPath(p)} className="button button--primary">
+            {p.kind === "design" ? <Palette size={16} aria-hidden="true" /> : <Clapperboard size={16} aria-hidden="true" />} Abrir no editor
           </Link>
           <button type="button" className="button" onClick={() => { setTitle(p.title); setRenaming(true); }}>
             <Pencil size={16} aria-hidden="true" /> Renomear
@@ -85,6 +87,7 @@ export function ProjectPage() {
       </header>
       {error && <p role="alert" className="form-error">{error}</p>}
 
+      {!isDesignDocument(p.document) && (
       <section className="panel">
         <h2>Linha do tempo</h2>
         <ul className="tracks">
@@ -96,6 +99,7 @@ export function ProjectPage() {
           ))}
         </ul>
       </section>
+      )}
 
       <section className="panel">
         <h2>Histórico de versões</h2>

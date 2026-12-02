@@ -125,8 +125,9 @@ export type AspectRatio = "9:16" | "1:1" | "4:5" | "16:9";
 export type ProjectSummary = {
   id: string;
   title: string;
-  kind: string;
-  aspect_ratio: AspectRatio;
+  kind: "video" | "design";
+  /** "9:16" etc. for videos; the reduced ratio (or W×H) of the canvas for designs. */
+  aspect_ratio: string;
   duration_seconds: number;
   revision: number;
   created_at: string;
@@ -139,7 +140,24 @@ export type ProjectDocument = {
   tracks: { id: string; kind: string; name: string; clips: unknown[] }[];
 };
 
-export type Project = ProjectSummary & { document: ProjectDocument };
+export type DesignDocumentSummary = {
+  schema_version: number;
+  type: "design";
+  canvas: { width: number; height: number; background: string; preset: string | null };
+  layers: { id: string; type: string }[];
+};
+
+export type Project = ProjectSummary & { document: ProjectDocument | DesignDocumentSummary };
+export type DesignPreset = { id: string; label: string; width: number; height: number };
+
+export function isDesignDocument(doc: Project["document"]): doc is DesignDocumentSummary {
+  return (doc as DesignDocumentSummary).type === "design";
+}
+
+/** Where a project opens for editing. */
+export function editorPath(p: { id: string; kind: string }): string {
+  return p.kind === "design" ? `/projetos/${p.id}/arte` : `/projetos/${p.id}/editar`;
+}
 export type ProjectPage = { items: ProjectSummary[]; total: number };
 export type Revision = { number: number; message: string | null; created_at: string };
 

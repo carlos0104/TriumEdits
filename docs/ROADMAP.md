@@ -8,7 +8,7 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 | 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Concluído |
 | 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | Concluído (teste de ponta a ponta) |
 | 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | Concluído (legendas dependem do modelo Whisper no servidor) |
-| 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | — |
+| 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | Fase 11 concluída |
 
 ## Fase 5 — Estrutura e banco (concluída)
 
@@ -54,6 +54,18 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Estúdio de Voz: ElevenLabs, Kokoro e Edge TTS, histórico e uso do mês; a narração vai para a Biblioteca
 - [ ] Enquadramento automático do rosto no 9:16 (hoje centraliza)
 - [ ] Silero VAD para separar fala de ruído (hoje usa limiar de volume)
+
+## Fase 11 — Editor de artes (concluída)
+
+- [x] Projetos do tipo "arte": post quadrado, retrato 4:5, story 9:16, capa do YouTube, banner 16:9, folheto A4 ou tamanho livre
+- [x] Camadas de texto, formas (retângulo e círculo) e fotos da Biblioteca
+- [x] Mover, redimensionar e girar na tela, com guias de centro e bordas; setas do teclado; alinhar; ordem das camadas; travar e ocultar
+- [x] 8 fontes livres (OFL) embutidas, cor, fundo, sombra, entrelinha, espaçamento, maiúsculas
+- [x] Fotos com encaixe, cantos arredondados, espelhar, brilho, contraste e saturação
+- [x] Modelos iniciais (Promoção, Frase, Capa com foto) só com formas e textos de exemplo
+- [x] Desfazer/refazer, salvamento automático com versões e detecção de conflito
+- [x] Exportar PNG ou JPG (até 3× o tamanho), baixar ou salvar na Biblioteca
+- [ ] Remoção de fundo de fotos (rembg, roda em CPU; requer baixar o modelo no servidor)
 
 ## Pendências
 

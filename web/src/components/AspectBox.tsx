@@ -1,10 +1,12 @@
-import type { AspectRatio } from "../api";
-
-const RATIOS: Record<AspectRatio, [number, number]> = { "9:16": [9, 16], "1:1": [1, 1], "4:5": [4, 5], "16:9": [16, 9] };
+/** Parse "9:16" or "1200×628" into a width/height pair. */
+export function parseRatio(ratio: string): [number, number] {
+  const [w, h] = ratio.split(/[:×x]/).map(Number);
+  return w > 0 && h > 0 ? [w, h] : [1, 1];
+}
 
 /** Shape of the canvas, drawn to scale inside a fixed box. */
-export function AspectBox({ ratio, size = 56 }: { ratio: AspectRatio; size?: number }) {
-  const [w, h] = RATIOS[ratio];
+export function AspectBox({ ratio, size = 56 }: { ratio: string; size?: number }) {
+  const [w, h] = parseRatio(ratio);
   const scale = size / Math.max(w, h);
   return (
     <span className="aspect" style={{ width: size, height: size }} aria-hidden="true">
