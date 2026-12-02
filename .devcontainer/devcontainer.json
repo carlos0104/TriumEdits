@@ -8,7 +8,7 @@
   "remoteEnv": {
     "TRIUM_APP_ROOT": "${containerWorkspaceFolder}",
     "TRIUM_WEB_ROOT": "${containerWorkspaceFolder}/web/dist",
-    "TRIUM_DATA": "/workspaces/.trium-data",
+    "TRIUM_DATA": "${containerWorkspaceFolder}/.trium-data",
     "TRIUM_COOKIE_SECURE": "true",
     "TRIUM_WHISPER_MODEL": "base",
     "PYTHONPATH": "${containerWorkspaceFolder}/backend"
