@@ -22,9 +22,14 @@ for _ in $(seq 1 90); do
   if curl -fs http://127.0.0.1:7860/api/v2/health > /dev/null; then
     origin="$(sed -n 's/^== endereço aceito: //p' /tmp/triumedits.log | tail -1)"
     # A login with a wrong password must answer 401 (not 403) for the browser's address.
-    code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:7860/api/v2/auth/login \
-      -H "Origin: $origin" -H "x-trium-csrf: 1" -H 'content-type: application/json' \
-      -d '{"email":"teste@teste.invalid","password":"senha-errada-de-teste"}')"
+    # Test both the public address and the one the Codespaces proxy rewrites it to.
+    code=401
+    for o in "$origin" "https://localhost:7860"; do
+      c="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:7860/api/v2/auth/login \
+        -H "Origin: $o" -H "x-trium-csrf: 1" -H 'content-type: application/json' \
+        -d '{"email":"teste@teste.invalid","password":"senha-errada-de-teste"}')"
+      [ "$c" = 401 ] || code="$c"
+    done
     echo "Endereço do app: $origin"
     if [ "$code" = 401 ]; then
       echo "TriumEdits pronto na porta 7860. Login liberado para esse endereço."
