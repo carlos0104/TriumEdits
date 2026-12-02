@@ -5,12 +5,12 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 | Bloco | Fases | Entregas | Portão | Estado |
 | --- | --- | --- | --- | --- |
 | 1 | 1–4 | Auditoria, pesquisa, arquitetura, prioridades | Arquitetura validada | Concluído (02/12/2026) |
-| 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Fase 5 em andamento |
+| 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Fase 5 concluída; Fase 6 em revisão |
 | 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | — |
 | 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | — |
 | 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | — |
 
-## Fase 5 — Estrutura e banco (em andamento)
+## Fase 5 — Estrutura e banco (concluída)
 
 - [x] Backend do MoneyPrinterTurbo importado em `backend/`
 - [x] Pacote `trium` com configuração por ambiente
@@ -22,6 +22,15 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] API `/api/v2/health` e `/api/v2/providers`
 - [x] docker-compose, CI e documentação
 - [x] Esqueleto do frontend
+
+## Fase 6 — Login, Dashboard e Biblioteca (em revisão)
+
+- [x] Login com sessão em cookie, CSRF, limite de tentativas e CLI de contas
+- [x] Biblioteca: envio com progresso e arrastar-e-soltar, deduplicação, miniaturas, prévia com busca no vídeo, pastas, tags, busca, filtros, exclusão segura
+- [x] Projetos: criar (9:16, 1:1, 4:5, 16:9), reabrir, renomear, excluir, histórico de versões, salvamento com detecção de conflito
+- [x] Dashboard com números reais e tarefas em andamento
+- [x] Layout desktop (barra lateral) e celular (navegação inferior)
+- [x] Portão: enviar vídeo, vê-lo na biblioteca e reabrir o projeto salvo — passou no teste de ponta a ponta no navegador
 
 ## Pendências
 

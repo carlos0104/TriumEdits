@@ -17,8 +17,15 @@ docker compose --profile kokoro up -d kokoro   # opcional
 curl http://localhost:8080/api/v2/health
 ```
 
-Portas são publicadas só em `127.0.0.1`. Para expor na internet, use um proxy reverso com HTTPS e
-habilite autenticação (Fase 6) antes.
+Portas são publicadas só em `127.0.0.1`. Para expor na internet, use um proxy reverso com HTTPS,
+sirva o frontend (`web/dist`) e a API (`/api`) no **mesmo domínio**, repasse o cabeçalho `Host`
+original (a proteção de `Origin` da API compara com ele) e defina `TRIUM_COOKIE_SECURE=true`.
+
+Crie as contas pela linha de comando (não há cadastro público):
+
+```sh
+docker compose exec api python -m trium.cli create-user --email voce@exemplo.com --name "Seu nome" --admin
+```
 
 ## Variáveis de ambiente
 
@@ -28,6 +35,7 @@ habilite autenticação (Fase 6) antes.
 | `TRIUM_REDIS_URL` | `redis://localhost:6379/0` | Fila |
 | `TRIUM_STORAGE_ROOT` | `backend/storage/trium` | Blobs |
 | `TRIUM_MAX_UPLOAD_MB` | `2048` | Limite de upload |
+| `TRIUM_COOKIE_SECURE` | `false` | Cookie de sessão só por HTTPS (ligar em produção) |
 | `ELEVENLABS_API_KEY` | vazio | Voz ElevenLabs |
 
 ## Custos estimados

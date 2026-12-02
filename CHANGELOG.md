@@ -1,6 +1,18 @@
 # Changelog
 
-## [Não lançado] — Fase 5
+## [Não lançado] — Fase 6
+
+### Adicionado
+- Login com e-mail e senha (scrypt), sessão em cookie HttpOnly, proteção CSRF, limite de 5 tentativas em 15 minutos e CLI para criar contas, trocar senha e desativar usuários.
+- API da biblioteca: envio com deduplicação, listagem com busca e filtros, pastas aninhadas, tags, prévia com `Range`, miniaturas JPEG, reprocessamento e exclusão segura (bloqueada se um projeto usa o arquivo).
+- API de projetos com revisões imutáveis, detecção de conflito ao salvar e histórico de operações; API de tarefas e do Dashboard.
+- Migração `0002`: tabela `user_sessions` e miniatura em `media_assets`.
+- Frontend: telas de login, Dashboard, Biblioteca e Projetos, com layout para desktop e celular.
+
+### Corrigido
+- Proxy do Vite passava o host da API e a proteção de `Origin` herdada bloqueava o login no navegador.
+
+## [Fase 5]
 
 ### Adicionado
 - Pacote `backend/trium/` com a camada da plataforma, separado do código herdado.

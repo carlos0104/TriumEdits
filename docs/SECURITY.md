@@ -8,14 +8,19 @@
 4. Blobs são somente leitura e endereçados por hash; chaves de armazenamento são validadas contra path traversal.
 5. Uploads têm limite de tamanho (`TRIUM_MAX_UPLOAD_MB`), aplicado durante a escrita.
 6. Mensagens de erro de jobs para o usuário são genéricas; detalhes ficam no log do servidor.
+7. Senhas em scrypt (biblioteca padrão do Python), mínimo de 10 caracteres. Login de e-mail inexistente custa o mesmo tempo que senha errada e devolve a mesma mensagem.
+8. Sessão em cookie HttpOnly/SameSite=Lax; o banco guarda só o hash do token. Ative `TRIUM_COOKIE_SECURE=true` atrás de HTTPS.
+9. CSRF: escritas exigem o cabeçalho `x-trium-csrf`, que um site de terceiros não consegue enviar sem CORS. A proteção de `Origin` herdada (`app/asgi.py`) continua ativa.
+10. Arquivos enviados são servidos com `nosniff` e `CSP: sandbox`; HTML, SVG e outros tipos vão sempre como download, nunca abertos no domínio do app.
+11. Cada rota filtra pelo dono; recurso de outro usuário responde `404`.
 
 ## Estado atual
 
 | Item | Situação |
 | --- | --- |
-| Autenticação de usuários e sessões | Pendente (Fase 6). Até lá, `/api/v2/providers` usa a chave única `x-api-key` herdada |
-| Limite de requisições | Pendente (Fase 6) |
-| Controle de acesso por dono | Modelado no banco (`owner_id`); aplicado nas rotas da Fase 6 |
+| Autenticação de usuários e sessões | Feito (Fase 6). Sem cadastro público: contas pela CLI. `/api/v2/providers` ainda usa a chave `x-api-key` herdada |
+| Limite de tentativas de login | Feito: 5 falhas em 15 min por e-mail+IP (Redis) |
+| Controle de acesso por dono | Aplicado em todas as rotas `/api/v2` com testes |
 | CORS | Fechado por padrão (herdado) |
 | Varredura de dependências | Trivy no CI herdado do MoneyPrinterTurbo |
 

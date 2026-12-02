@@ -1,16 +1,35 @@
-import { HealthPanel } from "./HealthPanel";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { AuthProvider, useAuth } from "./auth";
+import { AppShell } from "./components/AppShell";
+import { DashboardPage } from "./pages/DashboardPage";
+import { LibraryPage } from "./pages/LibraryPage";
+import { LoginPage } from "./pages/LoginPage";
+import { ProjectPage } from "./pages/ProjectPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
+
+function Routed() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="splash" aria-busy="true" />;
+  if (!user) return <LoginPage />;
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<DashboardPage />} />
+        <Route path="projetos" element={<ProjectsPage />} />
+        <Route path="projetos/:id" element={<ProjectPage />} />
+        <Route path="biblioteca" element={<LibraryPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
 
 export function App() {
   return (
-    <main className="shell">
-      <header className="brand">
-        <span className="brand__mark" aria-hidden="true">▶</span>
-        <h1>TriumEdits</h1>
-      </header>
-      <p className="muted">
-        Fundação da plataforma. Dashboard, biblioteca e editores chegam nas próximas fases.
-      </p>
-      <HealthPanel />
-    </main>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routed />
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

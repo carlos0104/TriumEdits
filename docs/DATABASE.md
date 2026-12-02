@@ -15,9 +15,10 @@ O teste `test/trium/test_migrations.py` garante que modelos e migrações batem 
 
 | Tabela | Para quê | Regras importantes |
 | --- | --- | --- |
-| `users` | Contas | E-mail único sem diferenciar maiúsculas; `password_hash` preenchido na fase de autenticação |
+| `users` | Contas | E-mail único sem diferenciar maiúsculas; `password_hash` em scrypt; contas criadas pela CLI (`python -m trium.cli`) |
+| `user_sessions` | Sessões de login (migração `0002`) | Guarda só o SHA-256 do token do cookie; expira em 30 dias; apagada no logout ou troca de senha |
 | `blobs` | Bytes armazenados, chave = SHA-256 | Imutáveis; um arquivo idêntico é guardado uma vez para todos |
-| `media_assets` | Item da biblioteca de um usuário | Um asset vivo por (usuário, blob): reenviar o mesmo arquivo reaproveita o existente; exclusão é lógica (`deleted_at`) |
+| `media_assets` | Item da biblioteca de um usuário | Um asset vivo por (usuário, blob): reenviar o mesmo arquivo reaproveita o existente; exclusão é lógica (`deleted_at`); `thumbnail_sha256` aponta a miniatura JPEG gerada pelo job (migração `0002`) |
 | `media_folders` | Pastas da biblioteca | Nome único por pasta-pai, inclusive na raiz (`NULLS NOT DISTINCT`) |
 | `tags`, `media_asset_tags` | Tags | Nome único por usuário |
 | `projects` | Projetos de vídeo ou arte | `current_revision_id` aponta a revisão vigente |
