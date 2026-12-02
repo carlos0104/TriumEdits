@@ -51,7 +51,10 @@ export function ExportDialog({ projectId, beforeExport, onClose }: Props) {
             </label>
           ))}
         </fieldset>
-        <p className="muted small">MP4 (H.264 + AAC). O vídeo exportado também fica na sua Biblioteca.</p>
+        <p className="muted small">
+          MP4 (H.264 + AAC). O vídeo exportado também fica na sua Biblioteca. Legendas separadas:{" "}
+          <a href={`/api/v2/projects/${projectId}/captions.srt`}>SRT</a> · <a href={`/api/v2/projects/${projectId}/captions.vtt`}>VTT</a>
+        </p>
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="row row--end">
           <button type="button" className="button button--primary" onClick={() => void start()} disabled={busy}>

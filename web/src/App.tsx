@@ -7,6 +7,8 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProjectPage } from "./pages/ProjectPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { ReelsPage } from "./pages/ReelsPage";
+import { VoicePage } from "./pages/VoicePage";
 
 function Routed() {
   const { user, loading } = useAuth();
@@ -20,6 +22,8 @@ function Routed() {
         <Route path="projetos" element={<ProjectsPage />} />
         <Route path="projetos/:id" element={<ProjectPage />} />
         <Route path="biblioteca" element={<LibraryPage />} />
+        <Route path="reels" element={<ReelsPage />} />
+        <Route path="voz" element={<VoicePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

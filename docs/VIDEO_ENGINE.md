@@ -30,6 +30,14 @@
 - Qualidades: Alta (CRF 18), Padrão (CRF 21) e Leve (CRF 26, lado maior até 1280 px).
 - Transições `crossfade`, `slide_*` e `zoom` existem no formato, mas a exportação recusa essas transições com mensagem clara até serem implementadas. O editor oferece só fade.
 
+## Automação (Fases 9–10)
+
+- **Remover silêncios** (`removeSilences` em `editor/document.ts`): usa os silêncios da análise dentro do trecho do item,
+  deixa 0,15 s de respiro, descarta sobras menores que 0,3 s, divide o item e puxa os itens seguintes da faixa. Uma única ação de desfazer.
+- **Reels automáticos** (`trium/automation.py`): escolhe os melhores trechos, cria um projeto 9:16 por trecho com o vídeo
+  em escala "cobrir" (sem barras) e, se houver transcrição, legendas na faixa de legendas a 72% da altura. Cada Reel é um projeto normal, editável e exportável.
+- **Legendas** viram itens de texto comuns; SRT/VTT saem da mesma faixa.
+
 ## Planejado
 
 1. Proxies de baixa resolução gerados na importação, para o preview no navegador.

@@ -87,3 +87,101 @@ def export_project(job_id: str) -> dict:
     from trium.render.export import run_export
 
     return run_export(uuid.UUID(job_id))
+
+
+def _run_asset_job(job_id: str, stage: str, work) -> dict:
+    """Shared wrapper for analysis-type jobs: payload {asset_id}."""
+    jid = uuid.UUID(job_id)
+    with session_scope() as session:
+        job = service.mark_running(session, jid, stage=stage)
+        owner_id = job.owner_id
+        payload = dict(job.payload)
+    try:
+        with session_scope() as session:
+            result = work(session, owner_id, payload)
+            service.mark_succeeded(session, jid, result)
+        return result
+    except Exception as exc:
+        from trium.media.transcribe import TranscriptionUnavailable
+
+        logger.exception(f"job {job_id} ({stage}) failed: {exc}")
+        message = {
+            TranscriptionUnavailable: "O modelo de transcrição não está disponível no servidor (precisa baixar na primeira vez).",
+            LookupError: "Arquivo não encontrado.",
+        }.get(type(exc), "Não foi possível concluir a análise.")
+        with session_scope() as session:
+            service.mark_failed(session, jid, message)
+        return {"status": "failed"}
+
+
+def _owned_asset(session, owner_id, payload):
+    asset = session.get(MediaAsset, uuid.UUID(payload["asset_id"]))
+    if asset is None or asset.owner_id != owner_id or asset.deleted_at is not None:
+        raise LookupError("asset not found")
+    return asset
+
+
+@shared_task(name="trium.media.analyze")
+def analyze_media(job_id: str) -> dict:
+    from trium.automation import ensure_analysis
+
+    def work(session, owner_id, payload):
+        data = ensure_analysis(session, _owned_asset(session, owner_id, payload))
+        return {"silences": len(data["silences"]), "scenes": len(data["scenes"])}
+
+    return _run_asset_job(job_id, "analyze", work)
+
+
+@shared_task(name="trium.media.transcribe")
+def transcribe_media(job_id: str) -> dict:
+    from trium.automation import ensure_transcript
+
+    def work(session, owner_id, payload):
+        data = ensure_transcript(session, _owned_asset(session, owner_id, payload), payload.get("language"))
+        return {"words": len(data["words"]), "language": data.get("language")}
+
+    return _run_asset_job(job_id, "transcribe", work)
+
+
+@shared_task(name="trium.reels.create")
+def create_reels_task(job_id: str) -> dict:
+    from trium.automation import create_reels
+
+    def work(session, owner_id, payload):
+        return create_reels(
+            session,
+            owner_id=owner_id,
+            asset_id=uuid.UUID(payload["asset_id"]),
+            count=int(payload["count"]),
+            seconds=float(payload["seconds"]),
+            captions=bool(payload.get("captions")),
+        )
+
+    return _run_asset_job(job_id, "reels", work)
+
+
+@shared_task(name="trium.voice.generate")
+def generate_voice(job_id: str) -> dict:
+    from trium.providers import ProviderError
+    from trium.voice import generate
+
+    jid = uuid.UUID(job_id)
+    with session_scope() as session:
+        job = service.mark_running(session, jid, stage="voice")
+        owner_id = job.owner_id
+        generation_id = uuid.UUID(job.payload["generation_id"])
+    try:
+        with session_scope() as session:
+            result = generate(session, owner_id=owner_id, job_id=jid, generation_id=generation_id)
+            service.mark_succeeded(session, jid, result)
+        return result
+    except Exception as exc:
+        logger.exception(f"voice job {job_id} failed: {exc}")
+        message = (
+            "O provedor de voz recusou ou não respondeu. Confira a chave, o saldo e a conexão do servidor."
+            if isinstance(exc, ProviderError)
+            else "Não foi possível gerar a voz."
+        )
+        with session_scope() as session:
+            service.mark_failed(session, jid, message)
+        return {"status": "failed"}

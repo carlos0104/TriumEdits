@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { findClip, setTransition, updateClip, type Doc, type MediaClip, type TextClip, type Transform } from "./document";
 import type { EditorAsset } from "./types";
+import { AutoTools } from "./AutoTools";
 import { formatDuration } from "../format";
 
 type Props = {
@@ -114,6 +115,8 @@ export function Inspector({ doc, selectedId, assets, onChange }: Props) {
           <Slider label="Volume" value={clip.volume} min={0} max={2} step={0.05} format={pct} onChange={(v) => set({ volume: v }, "volume")} />
         </Group>
       )}
+
+      {(clip.type === "video" || clip.type === "audio") && <AutoTools doc={doc} clip={clip} onChange={(d) => onChange(d)} />}
 
       {(track.kind === "video" || track.kind === "overlay") && (
         <Group title="Transição no fim">

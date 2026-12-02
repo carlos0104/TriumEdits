@@ -18,7 +18,7 @@ def test_health_reports_every_component(db, client):
     os.environ.get("TRIUM_TEST_REDIS_URL") or pytest.skip("TRIUM_TEST_REDIS_URL not set")
     body = client.get("/api/v2/health").json()
     assert set(body["components"]) == {"database", "redis", "storage", "ffmpeg"}
-    assert body["components"]["database"] == {"ok": True, "detail": "migração 0002"}
+    assert body["components"]["database"] == {"ok": True, "detail": "migração 0003"}
     assert body["components"]["redis"]["ok"]
     assert body["ok"] is True
 

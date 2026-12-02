@@ -64,5 +64,13 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `POST /projects/{id}/exports` | `{quality: alta|padrao|leve}` exporta a versão salva para MP4 (job `render.export`). Projeto vazio ou transição não suportada → `422`; arquivos ainda processando → `409` |
 | `GET /projects/{id}/exports` | Exportações com estado do job e o arquivo gerado |
 | `GET /export-qualities` | Qualidades disponíveis |
+| `GET/POST /media/{id}/analysis` | Silêncios, cortes de cena e energia. `POST` inicia (ou reaproveita) o job → `{status: none|running|ready|failed, analysis, job}` |
+| `GET/POST /media/{id}/transcript` | Transcrição com tempo por palavra (`{language}` no `POST`, padrão `pt`) → `{status, transcript, job}` |
+| `POST /reels` | `{asset_id, count: 1–10, seconds: 5–90, captions}` → job `reels.create`; o resultado traz `project_ids`, `moments` e `warning` |
+| `GET /projects/{id}/captions.srt`, `.vtt` | Legendas da faixa de legendas da versão salva |
+| `GET /voice/providers` | Provedores de voz, se estão configurados, termos de uso e caracteres usados no mês |
+| `GET /voice/providers/{name}/voices` | Vozes do provedor |
+| `POST /voice/generations` | `{provider, voice_id, voice_name?, text (até 5000), rate}` → `202`; provedor sem configuração → `409` |
+| `GET /voice/generations` | Histórico com job e áudio gerado |
 | `GET /jobs`, `GET /jobs/{id}` | Tarefas do usuário (`active=true` só em andamento) |
 | `GET /dashboard` | Totais reais (projetos, arquivos, bytes), projetos e arquivos recentes, tarefas ativas |

@@ -218,6 +218,10 @@ class MediaAsset(UUIDPrimaryKey, Timestamps, Base):
     fps: Mapped[float | None] = mapped_column(Float)
     has_audio: Mapped[bool | None] = mapped_column(Boolean)
     probe: Mapped[dict | None] = mapped_column(JSONB)
+    # Silences, scene cuts and loudness (trium.media.analysis); filled on demand.
+    analysis: Mapped[dict | None] = mapped_column(JSONB)
+    # Word-level transcript {language, words: [{start, end, text}]}; filled on demand.
+    transcript: Mapped[dict | None] = mapped_column(JSONB)
     error_message: Mapped[str | None] = mapped_column(Text)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

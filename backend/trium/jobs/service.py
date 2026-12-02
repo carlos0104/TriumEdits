@@ -17,6 +17,10 @@ from trium.db.models import Job, JobStatus
 TASKS_BY_KIND: dict[str, str] = {
     "media.probe": "trium.media.probe",
     "render.export": "trium.render.export",
+    "media.analyze": "trium.media.analyze",
+    "media.transcribe": "trium.media.transcribe",
+    "reels.create": "trium.reels.create",
+    "voice.generate": "trium.voice.generate",
 }
 
 

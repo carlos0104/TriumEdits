@@ -31,14 +31,35 @@ Os adaptadores delegam para `app.services.voice.tts`, o motor já testado do Mon
 - Apenas vozes marcadas como favoritas na conta aparecem.
 - A trilha por vídeo (`music_v2`) exige plano pago.
 
+## Automação (Fases 9–10)
+
+| Função | Ferramenta | Onde |
+| --- | --- | --- |
+| Silêncios | FFmpeg `silencedetect` (−35 dB, 0,6 s) | `trium/media/analysis.py` |
+| Cortes de cena | FFmpeg `select='gt(scene,0.3)'` | `trium/media/analysis.py` |
+| Energia do áudio | FFmpeg `astats` (RMS por janela de 0,5 s) | `trium/media/analysis.py` |
+| Melhores momentos | Heurística: energia média, sem silêncio, começando perto de um corte | `best_moments()` |
+| Transcrição | faster-whisper (MIT), modelo `small`, CPU int8, tempo por palavra, VAD interno | `trium/media/transcribe.py` |
+| Legendas | Agrupa até 4 palavras / 28 caracteres, quebra em pausas > 0,6 s | `trium/captions.py` e `editor/document.ts` |
+
+- Análise e transcrição ficam salvas no próprio arquivo (`media_assets.analysis` e `.transcript`) e não são refeitas.
+- O modelo Whisper é baixado do Hugging Face na primeira transcrição (~480 MB para `small`) para `TRIUM_MODELS_DIR`.
+  Sem acesso, a transcrição falha com mensagem clara e os Reels são criados sem legenda, com aviso.
+- Nenhuma dessas funções usa API paga nem GPU.
+
+## Estúdio de Voz
+
+`/api/v2/voice`. A geração roda no worker; o áudio vai para a Biblioteca (origem `narration`) e cada uso
+grava `provider_usage` (caracteres), mostrado na tela como "usado este mês". O ElevenLabs só aparece como disponível
+com `ELEVENLABS_API_KEY` no servidor; a chave nunca chega ao navegador.
+
 ## Planejado
 
 | Capacidade | Ferramenta | Fase |
 | --- | --- | --- |
-| Transcrição pt-BR e tempo por palavra | faster-whisper (já no backend) + WhisperX | 10 |
-| Detecção de cenas | PySceneDetect | 9 |
-| Silêncios | Silero VAD | 9 |
-| Enquadramento 16:9 → 9:16 | MediaPipe | 9 |
+| Alinhamento fino de palavras | WhisperX | depois da 15 |
+| Fala x ruído | Silero VAD | depois da 15 |
+| Enquadramento 16:9 → 9:16 pelo rosto | MediaPipe | depois da 15 |
 | Remoção de fundo | rembg / BiRefNet | 11 |
 | Geração de imagens | ComfyUI + FLUX.2 klein 4B (GPU ≥ 13 GB) | 11, opcional |
 

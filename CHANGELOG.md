@@ -1,6 +1,15 @@
 # Changelog
 
-## [Não lançado] — Fases 7 e 8
+## [Não lançado] — Fases 9 e 10
+
+### Adicionado
+- Análise de vídeo com FFmpeg (silêncios, cortes de cena, energia) e "Remover silêncios" no editor.
+- Reels automáticos: escolhe os melhores trechos e cria projetos 9:16 editáveis, com legendas quando há transcrição.
+- Transcrição local com faster-whisper e "Gerar legendas" no editor; exportação SRT e VTT.
+- Estúdio de Voz (ElevenLabs, Kokoro, Edge TTS) com histórico e uso do mês.
+- Migração `0003`: análise e transcrição guardadas em `media_assets`.
+
+## [Fases 7 e 8]
 
 ### Adicionado
 - Editor de vídeo: linha do tempo com faixas de vídeo, sobreposição, áudio e legendas.

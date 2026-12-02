@@ -368,3 +368,112 @@ export function transitionOpacity(track: Track, clip: Clip, time: number): numbe
   }
   return factor;
 }
+
+// --- automation helpers (mirror backend/trium/media/analysis.py and captions.py) ---
+
+/** Source ranges of [start, end] left after removing silences, with padding so words aren't clipped. */
+export function keepRanges(silences: [number, number][], start: number, end: number, padding = 0.15, minKeep = 0.3): [number, number][] {
+  const keep: [number, number][] = [];
+  let cursor = start;
+  for (const [sStart, sEnd] of [...silences].sort((a, b) => a[0] - b[0])) {
+    let a = sStart + padding;
+    let b = sEnd - padding;
+    if (b <= a || b <= start || a >= end) continue;
+    a = Math.max(a, start);
+    b = Math.min(b, end);
+    if (a - cursor >= minKeep) keep.push([round(cursor), round(a)]);
+    cursor = Math.max(cursor, b);
+  }
+  if (end - cursor >= minKeep) keep.push([round(cursor), round(end)]);
+  return keep;
+}
+
+/**
+ * Replace a media clip by the pieces that aren't silent, back to back, and pull the
+ * rest of its track earlier by the time removed. Returns null when nothing changes.
+ */
+export function removeSilences(doc: Doc, clipId: string, silences: [number, number][]): { doc: Doc; removed: number } | null {
+  const found = findClip(doc, clipId);
+  if (!found || found.track.locked || found.clip.type === "text" || found.clip.type === "image") return null;
+  const clip = found.clip as MediaClip;
+  const sourceEnd = clip.source_in + clip.duration * clip.speed;
+  const ranges = keepRanges(silences, clip.source_in, sourceEnd);
+  const keptSource = ranges.reduce((sum, [a, b]) => sum + (b - a), 0);
+  const removed = round(clip.duration - keptSource / clip.speed);
+  if (ranges.length === 0 || removed < 0.05) return null;
+  let cursor = clip.start;
+  const pieces: Clip[] = ranges.map(([a, b], i) => {
+    const duration = round((b - a) / clip.speed);
+    const piece: MediaClip = { ...clip, id: i === 0 ? clip.id : newId(), start: round(cursor), duration, source_in: a };
+    cursor += duration;
+    return piece;
+  });
+  const end = clipEnd(clip);
+  const updated = mapTrack(doc, found.track.id, (t) => ({
+    ...t,
+    clips: sorted([
+      ...t.clips.filter((c) => c.id !== clipId).map((c) => (c.start >= end - EPS ? { ...c, start: round(c.start - removed) } : c)),
+      ...pieces,
+    ]),
+    transitions: t.transitions.map((tr) => (tr.after_clip_id === clipId ? { ...tr, after_clip_id: pieces[pieces.length - 1].id } : tr)),
+  }));
+  return { doc: updated, removed };
+}
+
+export type Word = { start: number; end: number; text: string };
+
+export function groupWords(words: Word[], maxWords = 4, maxChars = 28, maxGap = 0.6): Word[] {
+  const cues: Word[] = [];
+  let current: Word[] = [];
+  const flush = () => {
+    const text = current.map((w) => w.text.trim()).join(" ").trim();
+    if (text) cues.push({ start: current[0].start, end: current[current.length - 1].end, text });
+    current = [];
+  };
+  for (const word of words) {
+    const text = word.text.trim();
+    if (!text) continue;
+    if (current.length) {
+      const joined = current.map((w) => w.text.trim()).join(" ").length + 1 + text.length;
+      if (word.start - current[current.length - 1].end > maxGap || current.length >= maxWords || joined > maxChars) flush();
+    }
+    current.push(word);
+    if (".!?…".includes(text[text.length - 1])) flush();
+  }
+  flush();
+  return cues.map((c, i) => ({ ...c, end: i + 1 < cues.length ? Math.min(c.end, cues[i + 1].start) : c.end })).filter((c) => c.end - c.start >= 0.05);
+}
+
+/** Caption clips for what a media clip plays, placed on the captions track (replacing captions in that span). */
+export function addCaptions(doc: Doc, clipId: string, words: Word[]): { doc: Doc; count: number } | null {
+  const found = findClip(doc, clipId);
+  const track = doc.tracks.find((t) => t.kind === "captions" && !t.locked);
+  if (!found || !track || found.clip.type === "text" || found.clip.type === "image") return null;
+  const clip = found.clip as MediaClip;
+  const sourceEnd = clip.source_in + clip.duration * clip.speed;
+  const toTimeline = (s: number) => clip.start + (s - clip.source_in) / clip.speed;
+  const inside = words.filter((w) => w.start >= clip.source_in - 0.05 && w.end <= sourceEnd + 0.05);
+  const start = clip.start;
+  const end = clipEnd(clip);
+  const captions: TextClip[] = groupWords(inside)
+    .map((cue) => {
+      const a = Math.max(start, toTimeline(cue.start));
+      const b = Math.min(end, toTimeline(cue.end));
+      return {
+        id: newId("cap"),
+        type: "text" as const,
+        text: cue.text,
+        start: round(a),
+        duration: round(b - a),
+        style: { ...defaultTextStyle(), font_size: 76, background: "#000000B3" },
+        transform: { ...defaultTransform(), y: 0.72 },
+      };
+    })
+    .filter((c) => c.duration >= 0.05);
+  if (!captions.length) return null;
+  const updated = mapTrack(doc, track.id, (t) => ({
+    ...t,
+    clips: sorted([...t.clips.filter((c) => clipEnd(c) <= start + EPS || c.start >= end - EPS), ...captions]),
+  }));
+  return { doc: updated, count: captions.length };
+}

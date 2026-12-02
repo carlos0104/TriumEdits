@@ -42,6 +42,14 @@ class Settings(BaseSettings):
         default=False,
         description="Send the session cookie only over HTTPS. Enable in production.",
     )
+    whisper_model: str = Field(
+        default="small",
+        description="faster-whisper model for captions (tiny, base, small, medium, large-v3).",
+    )
+    models_dir: Path = Field(
+        default=_BACKEND_ROOT / "models" / "trium",
+        description="Where downloaded AI models are kept.",
+    )
     celery_task_always_eager: bool = Field(
         default=False,
         description="Run Celery tasks inline. Only for tests and local debugging.",
