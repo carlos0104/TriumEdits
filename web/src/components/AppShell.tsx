@@ -1,4 +1,4 @@
-import { FolderKanban, Home, Images, LogOut, Mic, Sparkles } from "lucide-react";
+import { FolderKanban, Home, Images, LogOut, Mic, Sparkles, Wand2 } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth";
 import { Logo } from "./Logo";
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/", label: "Início", icon: Home, end: true },
   { to: "/projetos", label: "Projetos", icon: FolderKanban, end: false },
   { to: "/biblioteca", label: "Biblioteca", icon: Images, end: false },
+  { to: "/criar", label: "Criar", icon: Wand2, end: false },
   { to: "/reels", label: "Reels", icon: Sparkles, end: false },
   { to: "/voz", label: "Voz", icon: Mic, end: false },
 ];

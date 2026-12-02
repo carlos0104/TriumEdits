@@ -53,6 +53,17 @@ Os adaptadores delegam para `app.services.voice.tts`, o motor já testado do Mon
 grava `provider_usage` (caracteres), mostrado na tela como "usado este mês". O ElevenLabs só aparece como disponível
 com `ELEVENLABS_API_KEY` no servidor; a chave nunca chega ao navegador.
 
+## Criador automático (Fase 12)
+
+- O roteiro é escrito pelo motor de LLM herdado do MoneyPrinterTurbo (`app.services.llm`, ~40 provedores), através do
+  adaptador `trium/providers/llm.py`. O provedor vem do `config.toml` (`[app] llm_provider`) ou das variáveis `TRIUM_LLM_PROVIDER`,
+  `TRIUM_LLM_API_KEY`, `TRIUM_LLM_MODEL` e `TRIUM_LLM_BASE_URL`.
+- Opções sem custo: **Gemini** (`TRIUM_LLM_PROVIDER=gemini`, chave gratuita do Google AI Studio, sem cartão; no plano gratuito o
+  Google pode usar os textos para melhorar os modelos) ou **Ollama** no próprio servidor (`TRIUM_LLM_PROVIDER=ollama`, sem chave).
+- Sem modelo configurado, o criador funciona com o roteiro escrito pela pessoa.
+- O prompt pede que dados que não estão no pedido (datas, preços, nomes) fiquem entre colchetes para a pessoa completar,
+  para o vídeo não afirmar nada inventado.
+
 ## Planejado
 
 | Capacidade | Ferramenta | Fase |

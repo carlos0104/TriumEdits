@@ -363,3 +363,12 @@ details.section summary { cursor: pointer; color: var(--color-muted); }
   .design-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 60vh auto auto; grid-template-areas: "bar" "banner" "preview" "inspector" "media"; }
   .design-editor .editor__bar { flex-wrap: wrap; }
 }
+
+/* Automatic creator (Phase 12) */
+.scene-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.scene { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.scene__thumb { display: grid; place-items: center; align-self: start; min-height: 68px; border-radius: 6px; overflow: hidden; background: var(--color-bg); }
+@media (max-width: 760px) {
+  .scene { grid-template-columns: minmax(0, 1fr); }
+  .scene__thumb { max-width: 160px; }
+}

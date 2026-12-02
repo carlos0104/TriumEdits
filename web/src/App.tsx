@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from "./auth";
 import { AppShell } from "./components/AppShell";
 import { DesignEditorPage } from "./design/DesignEditorPage";
 import { EditorPage } from "./editor/EditorPage";
+import { CreatorPage } from "./pages/CreatorPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -24,6 +25,7 @@ function Routed() {
         <Route path="projetos" element={<ProjectsPage />} />
         <Route path="projetos/:id" element={<ProjectPage />} />
         <Route path="biblioteca" element={<LibraryPage />} />
+        <Route path="criar" element={<CreatorPage />} />
         <Route path="reels" element={<ReelsPage />} />
         <Route path="voz" element={<VoicePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -67,6 +67,16 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Exportar PNG ou JPG (até 3× o tamanho), baixar ou salvar na Biblioteca
 - [ ] Remoção de fundo de fotos (rembg, roda em CPU; requer baixar o modelo no servidor)
 
+## Fase 12 — Criador automático (concluída)
+
+- [x] Descrever o vídeo e a IA de texto escreve título, narração e cenas (ou a pessoa escreve o próprio roteiro)
+- [x] Escolha automática de fotos e vídeos da Biblioteca por cena (palavras-chave, nomes e tags)
+- [x] Revisão antes de montar: editar narração, título na tela e visual de cada cena; reordenar, incluir e remover cenas
+- [x] Narração com a voz escolhida; o tempo das cenas acompanha a narração
+- [x] Títulos, legendas (pela transcrição ou com tempo aproximado), música de fundo e transições fade
+- [x] Resultado é um projeto editável, exportável como qualquer outro
+- [ ] Gerar imagens com IA quando não houver material (exige GPU ou serviço pago)
+
 ## Pendências
 
 - Definir a licença do código próprio.

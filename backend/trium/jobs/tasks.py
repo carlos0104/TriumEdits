@@ -185,3 +185,30 @@ def generate_voice(job_id: str) -> dict:
         with session_scope() as session:
             service.mark_failed(session, jid, message)
         return {"status": "failed"}
+
+
+@shared_task(name="trium.creator.build")
+def build_creator_project(job_id: str) -> dict:
+    from trium.creator import PlanError, build_project
+
+    jid = uuid.UUID(job_id)
+    with session_scope() as session:
+        job = service.mark_running(session, jid, stage="creator")
+        owner_id = job.owner_id
+        payload = dict(job.payload)
+
+    def progress(value: float, stage: str) -> None:
+        with session_scope() as s:
+            service.report_progress(s, jid, value, stage)
+
+    try:
+        with session_scope() as session:
+            result = build_project(session, owner_id=owner_id, job_id=jid, plan=payload["plan"], options=payload["options"], progress=progress)
+            service.mark_succeeded(session, jid, result)
+        return result
+    except Exception as exc:
+        logger.exception(f"creator job {job_id} failed: {exc}")
+        message = "O plano não tem cenas para montar." if isinstance(exc, PlanError) else "Não foi possível montar o vídeo."
+        with session_scope() as session:
+            service.mark_failed(session, jid, message)
+        return {"status": "failed"}

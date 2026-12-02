@@ -1,6 +1,12 @@
 # Changelog
 
-## [Não lançado] — Fase 11
+## [Não lançado] — Fase 12
+
+### Adicionado
+- Criador automático (`/criar`): roteiro pela IA de texto ou pela pessoa, escolha de arquivos por cena, revisão, narração, títulos, legendas e música, gerando um projeto editável.
+- Adaptador de LLM que reaproveita o motor do MoneyPrinterTurbo, configurável por `TRIUM_LLM_*`.
+
+## [Fase 11]
 
 ### Adicionado
 - Editor de artes: posts, stories, capas, banners e folhetos com textos, formas e fotos, guias, alinhamento, camadas, modelos iniciais e exportação PNG/JPG (download ou Biblioteca).
