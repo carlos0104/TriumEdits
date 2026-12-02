@@ -106,3 +106,31 @@ def test_cli_creates_user_and_rejects_weak_password(db, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("curta\n"))
     with pytest.raises(SystemExit):
         cli.main(["set-password", "--email", "novo@triumedits.dev", "--password-stdin"])
+
+
+def test_samesite_none_for_framed_hosting(db, api, monkeypatch):
+    from trium.settings import get_settings
+
+    monkeypatch.setenv("TRIUM_COOKIE_SAMESITE", "none")
+    get_settings.cache_clear()
+    make_user(db, "space@triumedits.dev")
+    cookie = login(api, "space@triumedits.dev").headers["set-cookie"]
+    assert "SameSite=none" in cookie and "Secure" in cookie  # browsers require Secure with None
+
+
+def test_ensure_admin_creates_then_updates(db, monkeypatch, capsys):
+    from trium.auth.passwords import verify_password
+    from trium.cli import main
+    from trium.db.models import User, UserRole
+
+    monkeypatch.delenv("TRIUM_ADMIN_EMAIL", raising=False)
+    assert main(["ensure-admin"]) == 0 and "nenhuma conta" in capsys.readouterr().out
+    monkeypatch.setenv("TRIUM_ADMIN_EMAIL", "Carlos@Exemplo.com")
+    monkeypatch.setenv("TRIUM_ADMIN_PASSWORD", PASSWORD)
+    assert main(["ensure-admin"]) == 0
+    monkeypatch.setenv("TRIUM_ADMIN_PASSWORD", "outra senha bem longa")
+    assert main(["ensure-admin"]) == 0
+    db.expire_all()
+    users = db.query(User).all()
+    assert len(users) == 1 and users[0].role == UserRole.ADMIN
+    assert verify_password("outra senha bem longa", users[0].password_hash)

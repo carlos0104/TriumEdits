@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import sys
 
 from sqlalchemy import func, select
@@ -51,6 +52,11 @@ def main(argv: list[str] | None = None) -> int:
     setpw.add_argument("--email", required=True)
     setpw.add_argument("--password-stdin", action="store_true")
 
+    sub.add_parser(
+        "ensure-admin",
+        help="Create or update the admin from TRIUM_ADMIN_EMAIL / TRIUM_ADMIN_PASSWORD (for one-container hosting).",
+    )
+
     deactivate = sub.add_parser("deactivate")
     deactivate.add_argument("--email", required=True)
 
@@ -75,6 +81,21 @@ def main(argv: list[str] | None = None) -> int:
                 db.flush()
                 revoke_all(db, user)
                 print("Senha alterada; sessões abertas foram encerradas.")
+            elif args.command == "ensure-admin":
+                email = os.environ.get("TRIUM_ADMIN_EMAIL", "").strip()
+                password = os.environ.get("TRIUM_ADMIN_PASSWORD", "")
+                if not email or not password:
+                    print("TRIUM_ADMIN_EMAIL/TRIUM_ADMIN_PASSWORD não definidos; nenhuma conta criada.")
+                    return 0
+                user = db.scalar(select(User).where(func.lower(User.email) == email.lower()))
+                if user is None:
+                    name = os.environ.get("TRIUM_ADMIN_NAME", "").strip() or email.split("@")[0]
+                    db.add(User(email=email, display_name=name, role=UserRole.ADMIN, password_hash=hash_password(password)))
+                    print(f"Conta criada: {email}")
+                else:
+                    user.password_hash = hash_password(password)
+                    user.is_active = True
+                    print(f"Conta atualizada: {email}")
             elif args.command == "deactivate":
                 user = _find(db, args.email)
                 user.is_active = False

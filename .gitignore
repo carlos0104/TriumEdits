@@ -9,3 +9,4 @@ web/dist/
 backend/storage/
 backend/config.toml
 dump.rdb
+.trium-data/

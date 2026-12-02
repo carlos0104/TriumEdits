@@ -51,8 +51,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Db) -> UserOu
         token,
         max_age=int(SESSION_LIFETIME.total_seconds()),
         httponly=True,
-        secure=get_settings().cookie_secure,
-        samesite="lax",
+        secure=get_settings().cookie_secure or get_settings().cookie_samesite == "none",
+        samesite=get_settings().cookie_samesite,
         path="/",
     )
     return _user_out(user)
