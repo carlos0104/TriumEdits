@@ -161,3 +161,37 @@ describe("history", () => {
     expect(s.present).toBe(d3);
   });
 });
+
+import { addCaptions, keepRanges, removeSilences } from "./document";
+
+describe("automation helpers", () => {
+  it("keeps the non-silent parts and ripples the track", () => {
+    let doc = addMediaClip(emptyDoc(), VIDEO)!.doc; // 0–10
+    const videoId = clips(doc, "video-1")[0].id;
+    doc = addMediaClip(doc, IMAGE)!.doc; // 10–15
+    expect(keepRanges([[2, 5]], 0, 10)).toEqual([[0, 2.15], [4.85, 10]]);
+    const result = removeSilences(doc, videoId, [[2, 5]])!;
+    const [a, b, image] = clips(result.doc, "video-1") as MediaClip[];
+    expect([a.start, a.duration, a.source_in]).toEqual([0, 2.15, 0]);
+    expect([b.start, b.duration, b.source_in]).toEqual([2.15, 5.15, 4.85]);
+    expect(image.start).toBeCloseTo(7.3);
+    expect(result.removed).toBeCloseTo(2.7);
+    noOverlaps(result.doc);
+    expect(removeSilences(doc, videoId, [])).toBeNull();
+  });
+
+  it("adds captions timed to the clip's place on the timeline", () => {
+    let doc = addMediaClip(emptyDoc(), VIDEO, { at: 2 })!.doc;
+    const id = clips(doc, "video-1")[0].id;
+    doc = trimClip(doc, id, "start", 3, VIDEO); // starts at 3, source_in 1
+    const words = [
+      { start: 0.2, end: 0.6, text: "antes" },
+      { start: 1.5, end: 2.0, text: "Olá" },
+      { start: 2.1, end: 2.6, text: "mundo." },
+    ];
+    const result = addCaptions(doc, id, words)!;
+    const caps = clips(result.doc, "captions-1");
+    expect(caps).toHaveLength(1);
+    expect(caps[0]).toMatchObject({ type: "text", text: "Olá mundo.", start: 3.5 });
+  });
+});

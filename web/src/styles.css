@@ -315,3 +315,9 @@ details.section summary { cursor: pointer; color: var(--color-muted); }
 .quality-picker legend { font-size: 0.85rem; color: var(--color-muted); margin-bottom: 6px; }
 .exports { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .exports li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.media-card--picked .thumb { outline: 3px solid #a78bfa; outline-offset: 2px; }
+.textarea, .page textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-bg); color: inherit; font: inherit; resize: vertical; }
+.voice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.voice-history__text { margin: 0; white-space: pre-wrap; color: var(--color-muted); max-height: 6em; overflow: hidden; }
+.voice-history audio { width: 100%; }
+.row .field { flex: 1 1 160px; }
