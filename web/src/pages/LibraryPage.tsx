@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
-import { FolderPlus, Folder as FolderIcon, Search, Upload } from "lucide-react";
+import { FolderPlus, Folder as FolderIcon, Search, Sparkles, Upload } from "lucide-react";
 import { api, ApiError, uploadFile, type AssetPage, type Folder, type MediaKind, type TagCount } from "../api";
 import { AssetDetail } from "../components/AssetDetail";
 import { AssetThumb } from "../components/AssetThumb";
+import { ImageGenerator } from "../components/ImageGenerator";
 import { Modal } from "../components/Modal";
 import { KIND_LABELS } from "../format";
 import { useApi } from "../hooks";
@@ -21,6 +22,7 @@ export function LibraryPage() {
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [dragging, setDragging] = useState(false);
   const [newFolder, setNewFolder] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const selected = params.get("arquivo");
 
@@ -103,6 +105,9 @@ export function LibraryPage() {
         <div className="row">
           <button type="button" className="button" onClick={() => setNewFolder(true)}>
             <FolderPlus size={16} aria-hidden="true" /> Nova pasta
+          </button>
+          <button type="button" className="button" onClick={() => setDrawing(true)}>
+            <Sparkles size={16} aria-hidden="true" /> Gerar imagem
           </button>
           <button type="button" className="button button--primary" onClick={() => fileInput.current?.click()}>
             <Upload size={16} aria-hidden="true" /> Enviar
@@ -228,6 +233,16 @@ export function LibraryPage() {
           folders={folderList}
           onClose={() => select(null)}
           onChanged={refreshAll}
+        />
+      )}
+      {drawing && (
+        <ImageGenerator
+          onClose={() => setDrawing(false)}
+          onCreated={(asset) => {
+            setDrawing(false);
+            refreshAll();
+            select(asset.id);
+          }}
         />
       )}
       {newFolder && (

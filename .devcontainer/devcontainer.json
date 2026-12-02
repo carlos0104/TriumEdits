@@ -25,6 +25,8 @@
     "TRIUM_ADMIN_PASSWORD": { "description": "Senha para entrar (mínimo 10 caracteres)" },
     "TRIUM_LLM_PROVIDER": { "description": "IA de texto do criador: gemini" },
     "TRIUM_LLM_API_KEY": { "description": "Chave grátis do Google AI Studio (aistudio.google.com/apikey)" },
-    "ELEVENLABS_API_KEY": { "description": "Opcional: vozes da ElevenLabs" }
+    "ELEVENLABS_API_KEY": { "description": "Opcional: vozes da ElevenLabs" },
+    "CLOUDFLARE_ACCOUNT_ID": { "description": "Opcional: gerar imagens grátis (ID da conta Cloudflare)" },
+    "CLOUDFLARE_API_TOKEN": { "description": "Opcional: token da Cloudflare com permissão Workers AI" }
   }
 }
