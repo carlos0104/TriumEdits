@@ -1,0 +1,36 @@
+/* Design tokens: identidade escura com roxo, a partir da referência visual aprovada. */
+:root {
+  --color-bg: #0e0b16;
+  --color-surface: #17121f;
+  --color-border: #2a2236;
+  --color-text: #f2eefa;
+  --color-muted: #a59cb5;
+  --color-accent: #8b5cf6;
+  --color-accent-2: #22d3ee;
+  --color-ok: #34d399;
+  --color-bad: #f87171;
+  --radius: 12px;
+  --space: 16px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font); }
+.shell { max-width: 720px; margin: 0 auto; padding: calc(var(--space) * 2) var(--space); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand h1 { font-size: 1.75rem; margin: 0; }
+.brand__mark {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-2)); color: #fff;
+}
+.muted { color: var(--color-muted); }
+.panel {
+  margin-top: var(--space); padding: var(--space); border: 1px solid var(--color-border);
+  border-radius: var(--radius); background: var(--color-surface);
+}
+.panel h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.health-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.status { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.status--ok span:last-child { color: var(--color-ok); }
+.status--bad, .status--bad span:last-child { color: var(--color-bad); }

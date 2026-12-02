@@ -31,3 +31,10 @@ audioop-lts==0.2.2; python_version >= "3.13"
 litellm==1.103.1
 # Arabic-script subtitle shaping (HarfBuzz + FreeType wheels, no system libraries)
 khatt[video]==0.4.0
+# TriumEdits platform layer (trium/). Keep in sync with pyproject.toml.
+sqlalchemy>=2.0.36,<2.1
+alembic>=1.14,<2
+psycopg[binary]>=3.2,<4
+pydantic-settings>=2.6,<3
+# Celery/kombu 5.7 refuse redis-py < 6.1; redis is pinned to 5.2.0 above.
+celery>=5.5,<5.6

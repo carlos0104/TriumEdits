@@ -18,3 +18,8 @@ root_api_router.include_router(ping.router)
 # v1
 root_api_router.include_router(video.router)
 root_api_router.include_router(llm.router)
+
+# TriumEdits platform API (v2), kept in the separate ``trium`` package.
+from trium.api.router import router as trium_router  # noqa: E402
+
+root_api_router.include_router(trium_router)
