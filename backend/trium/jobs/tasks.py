@@ -246,3 +246,41 @@ def creator_plan_task(job_id: str) -> dict:
 @shared_task(name="trium.creator.remake")
 def creator_remake_task(job_id: str) -> dict:
     return _run_creator_plan(job_id, remake=True)
+
+
+@shared_task(name="trium.images.brand_art")
+def brand_art_task(job_id: str) -> dict:
+    from trium import brand_art
+    from trium.providers import get_llm
+    from trium.storage import get_blob_store
+
+    jid = uuid.UUID(job_id)
+    with session_scope() as session:
+        job = service.mark_running(session, jid, stage="style")
+        owner_id = job.owner_id
+        payload = dict(job.payload)
+
+    def progress(value: float, stage: str) -> None:
+        with session_scope() as s:
+            service.report_progress(s, jid, value, stage)
+
+    llm = get_llm()
+    llm = llm if llm.status().configured and llm.sees_images() else None
+    try:
+        with session_scope() as session:
+            def enqueue(probe_job, asset):
+                try:
+                    service.enqueue(session, probe_job)
+                except Exception as exc:  # the image is saved; only its thumbnail waits
+                    logger.warning(f"brand art: could not queue probe for {asset.id}: {type(exc).__name__}")
+
+            result = brand_art.create(session, owner_id=owner_id, payload=payload, store=get_blob_store(), llm=llm,
+                                      enqueue=enqueue, progress=progress)
+            service.mark_succeeded(session, jid, result)
+        return result
+    except Exception as exc:
+        logger.exception(f"brand art job {job_id} failed: {exc}")
+        message = str(exc) if isinstance(exc, brand_art.ArtError) else "Não foi possível criar a arte."
+        with session_scope() as session:
+            service.mark_failed(session, jid, message)
+        return {"status": "failed"}
