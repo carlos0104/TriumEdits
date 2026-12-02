@@ -13,6 +13,7 @@ from trium.api.automation import _start
 from trium.api.deps import CurrentUser, Db
 from trium.api.jobs import JobOut, job_out
 from trium.creator import PlanError, make_plan
+from trium.remake import remake_plan
 from trium.providers import ProviderError, get_llm
 from trium.voice import tts_provider
 
@@ -48,6 +49,7 @@ class Scene(BaseModel):
     keywords: list[str] = Field(default_factory=list, max_length=8)
     seconds: float = Field(default=5, ge=1, le=30)
     asset_id: str | None = None
+    source_in: float | None = Field(default=None, ge=0, description="Where in the video to start (remake).")
 
 
 class Material(BaseModel):
@@ -66,6 +68,7 @@ class PlanOut(BaseModel):
     source: Literal["ai", "script"]
     scenes: list[Scene]
     materials: list[Material]
+    notes: str = ""
 
 
 class VoiceChoice(BaseModel):
@@ -115,6 +118,35 @@ def create_plan(body: PlanIn, user: CurrentUser, db: Db) -> PlanOut:
         logger.warning(f"creator plan: unusable answer: {exc}")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto devolveu um roteiro que não deu para usar. Tente de novo.") from None
     return PlanOut(**plan)
+
+
+class RemakeIn(BaseModel):
+    asset_id: uuid.UUID
+    wishes: str = Field(default="", max_length=1000, description="What the person wants changed.")
+    seconds: int = Field(default=30, ge=10, le=180)
+    aspect_ratio: AspectRatio = "9:16"
+
+
+@router.post("/remake", response_model=PlanOut, summary="Understand a finished video and plan a better version")
+def remake(body: RemakeIn, user: CurrentUser, db: Db) -> PlanOut:
+    llm = get_llm()
+    state = llm.status()
+    if not state.configured:
+        raise HTTPException(status.HTTP_409_CONFLICT, state.reason)
+    try:
+        plan = remake_plan(
+            db, user.id, asset_id=body.asset_id, seconds=body.seconds, aspect_ratio=body.aspect_ratio, wishes=body.wishes,
+            complete=lambda prompt, images: llm.complete_json(prompt, images=images), sees_images=llm.sees_images(),
+        )
+    except LookupError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Vídeo não encontrado.") from None
+    except ProviderError as exc:
+        logger.warning(f"creator remake: provider error: {exc}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto não respondeu. Tente de novo.") from None
+    except PlanError as exc:
+        logger.warning(f"creator remake: unusable answer: {exc}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Não deu para recriar este vídeo: {exc}. Tente de novo.") from None
+    return PlanOut(**{k: v for k, v in plan.items() if k != "understood"})
 
 
 @router.post("/build", response_model=JobOut, status_code=202, summary="Build an editable project from the plan")

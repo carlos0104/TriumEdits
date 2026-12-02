@@ -333,7 +333,16 @@ def build_project(session: Session, *, owner_id: uuid.UUID, job_id: uuid.UUID, p
             if asset.kind == MediaKind.VIDEO:
                 length = float(asset.duration_seconds or 0)
                 clip["volume"] = 0.0 if narration_asset is not None else 1.0
-                if length and length < duration:
+                chosen_in = scene.get("source_in")
+                if isinstance(chosen_in, (int, float)) and length:
+                    # A moment picked from this video (remake): start there, slow down if it runs out.
+                    clip["source_in"] = round(max(0.0, min(float(chosen_in), length - 0.5)), 3)
+                    left = length - clip["source_in"]
+                    if left < duration:
+                        speed = max(0.5, round(left / duration, 3))
+                        clip["speed"] = speed
+                        clip["duration"] = round(min(duration, left / speed), 3)
+                elif length and length < duration:
                     # Slow a short clip down (not below half speed) instead of leaving a gap.
                     speed = max(0.5, round(length / duration, 3))
                     clip["speed"] = speed

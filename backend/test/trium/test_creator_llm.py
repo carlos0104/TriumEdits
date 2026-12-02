@@ -41,7 +41,7 @@ def test_gemini_is_asked_for_json(monkeypatch):
 
     class FakeModels:
         def generate_content(self, model, contents, config):
-            seen.update(model=model, mime=config.response_mime_type, tokens=config.max_output_tokens)
+            seen.update(model=model, mime=config.response_mime_type, tokens=config.max_output_tokens, contents=contents)
             return types.SimpleNamespace(text=json.dumps(GOOD), candidates=[types.SimpleNamespace(finish_reason="STOP")], prompt_feedback=None)
 
     class FakeClient:
@@ -63,6 +63,8 @@ def test_gemini_is_asked_for_json(monkeypatch):
     answer = llm_module.InheritedLLM().complete_json("roteiro")
     assert json.loads(answer)["title"] == "CRM"
     assert seen["mime"] == "application/json" and seen["tokens"] >= 8192 and seen["key_given"]
+    llm_module.InheritedLLM().complete_json("roteiro", images=[b"\xff\xd8jpeg"])
+    assert len(seen["contents"]) == 2 and seen["contents"][-1] == "roteiro"  # picture first, then the text
 
 
 def test_gemini_blocked_answer_is_a_provider_error(monkeypatch):
