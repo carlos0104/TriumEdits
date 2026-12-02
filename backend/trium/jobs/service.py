@@ -22,6 +22,8 @@ TASKS_BY_KIND: dict[str, str] = {
     "reels.create": "trium.reels.create",
     "voice.generate": "trium.voice.generate",
     "creator.build": "trium.creator.build",
+    "creator.plan": "trium.creator.plan",
+    "creator.remake": "trium.creator.remake",
 }
 
 

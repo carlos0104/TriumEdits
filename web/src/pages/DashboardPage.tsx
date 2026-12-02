@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { FolderKanban, HardDrive, Images, Loader2, Plus, Upload } from "lucide-react";
 import { api, type Dashboard } from "../api";
+import { JOB_LABELS } from "../jobs";
 import { useAuth } from "../auth";
 import { AspectBox } from "../components/AspectBox";
 import { AssetThumb } from "../components/AssetThumb";
@@ -10,7 +11,6 @@ import { formatBytes, formatWhen, projectMeta } from "../format";
 import { useApi } from "../hooks";
 import { HealthPanel } from "../HealthPanel";
 
-const JOB_LABELS: Record<string, string> = { "media.probe": "Analisando arquivo" };
 
 export function DashboardPage() {
   const { user } = useAuth();

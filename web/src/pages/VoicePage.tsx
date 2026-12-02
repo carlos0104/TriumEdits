@@ -4,7 +4,8 @@ import { api, ApiError, type Asset, type Job } from "../api";
 import { formatWhen } from "../format";
 import { useApi } from "../hooks";
 
-type Provider = { name: string; display_name: string; configured: boolean; reason: string; usage_terms: string; characters_this_month: number };
+type Provider = { name: string; display_name: string; configured: boolean; reason: string; usage_terms: string; characters_this_month: number; account?: string };
+type Catalog = { voices: VoiceOption[]; note: string };
 type VoiceOption = { id: string; name: string; language: string | null };
 type Generation = { id: string; provider: string; voice: string; voice_name: string | null; text: string; created_at: string; job: Job | null; asset: Asset | null };
 
@@ -20,6 +21,8 @@ export function VoicePage() {
   const [provider, setProvider] = useState("");
   const [voices, setVoices] = useState<VoiceOption[]>([]);
   const [voiceError, setVoiceError] = useState("");
+  const [voiceNote, setVoiceNote] = useState("");
+  const [loadingVoices, setLoadingVoices] = useState(false);
   const [voice, setVoice] = useState("");
   const [text, setText] = useState("");
   const [rate, setRate] = useState(1);
@@ -38,13 +41,22 @@ export function VoicePage() {
     setVoices([]);
     setVoice("");
     setVoiceError("");
-    api<VoiceOption[]>(`/voice/providers/${provider}/voices`)
-      .then((list) => {
+    setVoiceNote("");
+    setLoadingVoices(true);
+    let stale = false;
+    api<Catalog>(`/voice/providers/${provider}/catalog`)
+      .then(({ voices: list, note }) => {
+        if (stale) return;
         setVoices(list);
+        setVoiceNote(note);
         const pt = list.find((v) => v.language?.startsWith("pt")) ?? list[0];
         if (pt) setVoice(pt.id);
       })
-      .catch((err) => setVoiceError(err instanceof ApiError ? err.message : "Não foi possível listar as vozes."));
+      .catch((err) => !stale && setVoiceError(err instanceof ApiError ? err.message : "Não foi possível listar as vozes."))
+      .finally(() => !stale && setLoadingVoices(false));
+    return () => {
+      stale = true;
+    };
   }, [provider]);
 
   async function submit(event: FormEvent) {
@@ -87,6 +99,7 @@ export function VoicePage() {
           <label className="field">
             <span>Voz</span>
             <select value={voice} onChange={(e) => setVoice(e.target.value)} disabled={!voices.length}>
+              {!voices.length && <option value="">{loadingVoices ? "Carregando vozes…" : "Nenhuma voz disponível"}</option>}
               {voices.map((v) => (
                 <option key={v.id} value={v.id}>{v.name}{v.language ? ` · ${v.language}` : ""}</option>
               ))}
@@ -99,10 +112,12 @@ export function VoicePage() {
         </div>
         {current && (
           <p className="small muted">
-            {current.usage_terms} Usado este mês por você: {current.characters_this_month.toLocaleString("pt-BR")} caracteres.
+            {current.account ? `${current.account} ` : ""}
+            Gerado aqui pela TriumEdits este mês: {current.characters_this_month.toLocaleString("pt-BR")} caracteres. {current.usage_terms}
           </p>
         )}
-        {voiceError && <p className="form-error small">{voiceError}</p>}
+        {voiceError && <p role="alert" className="form-error small">{voiceError}</p>}
+        {voiceNote && <p className="small bad">{voiceNote}</p>}
         {(providers.data ?? []).filter((p) => !p.configured).map((p) => (
           <p key={p.name} className="small muted">{p.display_name}: {p.reason}</p>
         ))}

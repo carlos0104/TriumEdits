@@ -37,6 +37,14 @@ class TTSProvider(Provider, abc.ABC):
     @abc.abstractmethod
     def list_voices(self) -> list[Voice]: ...
 
+    def voice_catalog(self) -> tuple[list[Voice], str]:
+        """Voices plus a note for the user (for example, why a fallback list is shown)."""
+        return self.list_voices(), ""
+
+    def account_summary(self) -> str:
+        """The person's real plan/usage at the provider, when it can be read."""
+        return ""
+
     def synthesize(
         self, text: str, voice: Voice, output_path: str | Path, *, rate: float = 1.0, volume: float = 1.0
     ) -> SpeechResult:
@@ -59,8 +67,8 @@ class ElevenLabsTTS(TTSProvider):
         runtime=Runtime.API,
         license="Serviço comercial",
         usage_terms=(
-            "Plano Free: 10 mil créditos/mês, sem uso comercial e com atribuição obrigatória. "
-            "Planos pagos incluem licença comercial."
+            "Termos da ElevenLabs: no plano Free não há uso comercial e a atribuição é obrigatória; "
+            "planos pagos incluem licença comercial."
         ),
     )
 
@@ -74,16 +82,27 @@ class ElevenLabsTTS(TTSProvider):
             return ProviderStatus(False, "Defina ELEVENLABS_API_KEY no servidor.")
         return ProviderStatus(True)
 
-    def list_voices(self) -> list[Voice]:
+    def voice_catalog(self) -> tuple[list[Voice], str]:
         self.require_configured()
-        from app.services import voice as voice_service
+        from trium.providers import elevenlabs_account
 
-        voices = []
-        # Format: elevenlabs:{voice_id}:{name} (only voices marked as favourite).
-        for qualified in voice_service.get_elevenlabs_voices(self._api_key()):
-            _, _, name = qualified.split(":", 2)
-            voices.append(Voice(id=qualified, name=name))
-        return voices
+        try:
+            catalog = elevenlabs_account.list_voices(self._api_key())
+        except elevenlabs_account.AccountError as exc:
+            raise ProviderError(self.info.name, str(exc)) from None
+        # Format understood by app.services.voice.tts: elevenlabs:{voice_id}:{name}
+        voices = [Voice(id=f"elevenlabs:{vid}:{name}", name=name, language=lang) for vid, name, lang in catalog.voices]
+        return voices, catalog.note
+
+    def list_voices(self) -> list[Voice]:
+        return self.voice_catalog()[0]
+
+    def account_summary(self) -> str:
+        from trium.providers import elevenlabs_account
+
+        if not self._api_key():
+            return ""
+        return elevenlabs_account.plan_summary(self._api_key())
 
 
 class KokoroTTS(TTSProvider):
@@ -111,6 +130,10 @@ class KokoroTTS(TTSProvider):
             Voice(id=v, name=v.removeprefix("kokoro:"), language=_kokoro_language(v))
             for v in voice_service.get_kokoro_voices(fallback=False)
         ]
+
+    def voice_catalog(self) -> tuple[list[Voice], str]:
+        voices = self.list_voices()
+        return voices, "" if voices else "O servidor Kokoro não respondeu ou não tem vozes. Confira se ele está ligado ([kokoro] base_url)."
 
 
 def _kokoro_language(qualified: str) -> str | None:

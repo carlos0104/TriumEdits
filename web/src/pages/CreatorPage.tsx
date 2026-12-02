@@ -6,6 +6,7 @@ import { AspectBox } from "../components/AspectBox";
 import { AssetThumb } from "../components/AssetThumb";
 import { ASPECT_LABELS, formatDuration } from "../format";
 import { useApi } from "../hooks";
+import { isActive, loadDraft, saveDraft, useJob } from "../jobs";
 
 type Status = { llm_configured: boolean; llm_reason: string; llm_provider: string | null; usage_terms: string };
 type Scene = { narration: string; headline: string; keywords: string[]; seconds: number; asset_id: string | null; source_in?: number | null };
@@ -17,68 +18,115 @@ type BuildResult = { project_id: string; duration_seconds: number; scenes: numbe
 
 const RATIOS: AspectRatio[] = ["9:16", "1:1", "4:5", "16:9"];
 
+type Mode = "ai" | "script" | "remake";
+type Draft = {
+  mode: Mode; remakeId: string; wishes: string; prompt: string; script: string; ratio: AspectRatio; seconds: number;
+  plan: Plan | null; planJobId: string | null; buildJobId: string | null;
+  voiceProvider: string; voice: string; captions: boolean; music: string;
+};
+const DRAFT_KEY = "trium-creator-draft";
+
 export function CreatorPage() {
   const status = useApi((signal) => api<Status>("/creator/status", { signal }), []);
   const library = useApi((signal) => api<AssetPage>("/media?limit=200", { signal }), []);
   const voiceProviders = useApi((signal) => api<VoiceProvider[]>("/voice/providers", { signal }), []);
 
-  const [mode, setMode] = useState<"ai" | "script" | "remake">("ai");
-  const [remakeId, setRemakeId] = useState("");
-  const [wishes, setWishes] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [script, setScript] = useState("");
-  const [ratio, setRatio] = useState<AspectRatio>("9:16");
-  const [seconds, setSeconds] = useState(30);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [planning, setPlanning] = useState(false);
+  // Everything typed here is kept in this browser, so leaving the page and coming back loses nothing.
+  const [saved] = useState(() => loadDraft<Draft>(DRAFT_KEY));
+  const [mode, setMode] = useState<Mode>(saved.mode ?? "ai");
+  const [remakeId, setRemakeId] = useState(saved.remakeId ?? "");
+  const [wishes, setWishes] = useState(saved.wishes ?? "");
+  const [prompt, setPrompt] = useState(saved.prompt ?? "");
+  const [script, setScript] = useState(saved.script ?? "");
+  const [ratio, setRatio] = useState<AspectRatio>(saved.ratio ?? "9:16");
+  const [seconds, setSeconds] = useState(saved.seconds ?? 30);
+  const [plan, setPlan] = useState<Plan | null>(saved.plan ?? null);
+  const [planJobId, setPlanJobId] = useState<string | null>(saved.planJobId ?? null);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
 
-  const [voiceProvider, setVoiceProvider] = useState("");
+  const [voiceProvider, setVoiceProvider] = useState(saved.voiceProvider ?? "");
   const [voices, setVoices] = useState<VoiceOption[]>([]);
-  const [voice, setVoice] = useState("");
-  const [captions, setCaptions] = useState(true);
-  const [music, setMusic] = useState("");
-  const [job, setJob] = useState<Job | null>(null);
+  const [voiceNote, setVoiceNote] = useState("");
+  const [voice, setVoice] = useState(saved.voice ?? "");
+  const [captions, setCaptions] = useState(saved.captions ?? true);
+  const [music, setMusic] = useState(saved.music ?? "");
+  const [buildJobId, setBuildJobId] = useState<string | null>(saved.buildJobId ?? null);
+
+  useEffect(() => {
+    saveDraft(DRAFT_KEY, { mode, remakeId, wishes, prompt, script, ratio, seconds, plan, planJobId, buildJobId, voiceProvider, voice, captions, music });
+  }, [mode, remakeId, wishes, prompt, script, ratio, seconds, plan, planJobId, buildJobId, voiceProvider, voice, captions, music]);
+
+  // The script is written by the server in the background; this only follows it.
+  const planJob = useJob<{ plan: Plan }>(planJobId, (done) => {
+    if (done.status === "succeeded" && done.result?.plan) {
+      setPlan(done.result.plan);
+      setBuildJobId(null);
+    } else if (done.status !== "succeeded") {
+      setError(done.error_message || "Não foi possível preparar o roteiro.");
+    }
+    setPlanJobId(null);
+  });
+  const job = useJob<BuildResult>(buildJobId);
 
   const llmReady = status.data?.llm_configured ?? false;
   useEffect(() => {
-    if (status.data && !status.data.llm_configured) setMode("script");
-  }, [status.data]);
+    if (status.data && !status.data.llm_configured && mode !== "script") setMode("script");
+  }, [status.data, mode]);
 
   useEffect(() => {
     setVoices([]);
-    setVoice("");
+    setVoiceNote("");
     if (!voiceProvider) return;
-    api<VoiceOption[]>(`/voice/providers/${voiceProvider}/voices`)
-      .then((list) => {
+    let stale = false;
+    api<{ voices: VoiceOption[]; note: string }>(`/voice/providers/${voiceProvider}/catalog`)
+      .then(({ voices: list, note }) => {
+        if (stale) return;
         setVoices(list);
-        const pt = list.find((v) => v.language?.startsWith("pt")) ?? list[0];
-        if (pt) setVoice(pt.id);
+        setVoiceNote(note);
+        setVoice((current) => (list.some((v) => v.id === current) ? current : ((list.find((v) => v.language?.startsWith("pt")) ?? list[0])?.id ?? "")));
       })
-      .catch(() => setVoices([]));
+      .catch((err) => {
+        if (stale) return;
+        setVoices([]);
+        setVoiceNote(err instanceof ApiError ? err.message : "Não foi possível listar as vozes.");
+      });
+    return () => {
+      stale = true;
+    };
   }, [voiceProvider]);
 
   const audio = (library.data?.items ?? []).filter((a) => a.kind === "audio" && a.status === "ready");
   const videos = (library.data?.items ?? []).filter((a) => a.kind === "video" && a.status === "ready");
   const thumbs = new Map((library.data?.items ?? []).map((a) => [a.id, a]));
+  const planning = starting || !!planJobId;
 
   async function makePlan(event: FormEvent) {
     event.preventDefault();
-    setPlanning(true);
+    setStarting(true);
     setError("");
-    setJob(null);
+    setBuildJobId(null);
     try {
       if (mode === "remake") {
-        setPlan(await api<Plan>("/creator/remake", { method: "POST", json: { asset_id: remakeId, wishes, seconds, aspect_ratio: ratio } }));
+        const started = await api<Job>("/creator/remake/start", { method: "POST", json: { asset_id: remakeId, wishes, seconds, aspect_ratio: ratio } });
+        setPlanJobId(started.id);
         return;
       }
       const body = mode === "script" ? { prompt, script, seconds, aspect_ratio: ratio } : { prompt, seconds, aspect_ratio: ratio };
-      setPlan(await api<Plan>("/creator/plan", { method: "POST", json: body }));
+      const started = await api<Job>("/creator/plan/start", { method: "POST", json: body });
+      setPlanJobId(started.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível preparar o roteiro.");
     } finally {
-      setPlanning(false);
+      setStarting(false);
     }
+  }
+
+  function startOver() {
+    setPlan(null);
+    setPlanJobId(null);
+    setBuildJobId(null);
+    setError("");
   }
 
   function setScene(index: number, patch: Partial<Scene>) {
@@ -99,7 +147,7 @@ export function CreatorPage() {
     setError("");
     try {
       const chosen = voices.find((v) => v.id === voice);
-      let current = await api<Job>("/creator/build", {
+      const started = await api<Job>("/creator/build", {
         method: "POST",
         json: {
           title: plan.title,
@@ -111,19 +159,14 @@ export function CreatorPage() {
           music_asset_id: music || null,
         },
       });
-      setJob(current);
-      while (current.status === "queued" || current.status === "running") {
-        await new Promise((r) => setTimeout(r, 1500));
-        current = await api<Job>(`/jobs/${current.id}`);
-        setJob(current);
-      }
+      setBuildJobId(started.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Falha ao montar o vídeo.");
     }
   }
 
-  const building = job && (job.status === "queued" || job.status === "running");
-  const result = job?.status === "succeeded" ? (job as Job & { result: BuildResult }).result : null;
+  const building = isActive(job) || (!!buildJobId && !job);
+  const result = job?.status === "succeeded" ? job.result ?? null : null;
   const estimated = plan ? plan.scenes.reduce((sum, s) => sum + (s.seconds || 0), 0) : 0;
 
   return (
@@ -209,12 +252,21 @@ export function CreatorPage() {
             {mode === "remake" ? " Assistir e recriar" : mode === "ai" ? " Escrever roteiro" : " Dividir em cenas"}
           </button>
         </div>
-        {planning && mode === "remake" && <p className="small muted" role="status">Assistindo ao vídeo e escrevendo a nova versão… pode levar 1 ou 2 minutos na primeira vez.</p>}
+        {planning && (
+          <p className="small muted" role="status">
+            {planJob?.status === "queued" && "Na fila, começa em instantes. "}
+            {mode === "remake" ? "Assistindo ao vídeo e escrevendo a nova versão… pode levar 1 ou 2 minutos." : "Escrevendo o roteiro…"}
+            {" "}Pode sair desta tela: o trabalho continua no servidor e aparece aqui quando você voltar.
+          </p>
+        )}
       </form>
 
       {plan && (
         <section className="panel stack" aria-label="Roteiro">
-          <h2>2. Revise o roteiro</h2>
+          <div className="row row--between">
+            <h2>2. Revise o roteiro</h2>
+            <button type="button" className="button" onClick={startOver} disabled={planning || building}>Começar de novo</button>
+          </div>
           <label className="field">
             <span>Nome do projeto</span>
             <input maxLength={255} value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
@@ -283,7 +335,8 @@ export function CreatorPage() {
             {voiceProvider && (
               <label className="field">
                 <span>Voz</span>
-                <select value={voice} onChange={(e) => setVoice(e.target.value)}>
+                <select value={voice} onChange={(e) => setVoice(e.target.value)} disabled={!voices.length}>
+                  {!voices.length && <option value="">{voiceNote ? "Nenhuma voz disponível" : "Carregando vozes…"}</option>}
                   {voices.map((v) => <option key={v.id} value={v.id}>{v.name}{v.language ? ` (${v.language})` : ""}</option>)}
                 </select>
               </label>
@@ -296,6 +349,7 @@ export function CreatorPage() {
               </select>
             </label>
           </div>
+          {voiceProvider && voiceNote && <p className="small bad">{voiceNote}</p>}
           <label className="field field--inline">
             <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />
             <span>Legendas</span>
@@ -307,7 +361,7 @@ export function CreatorPage() {
               {building ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wand2 size={16} aria-hidden="true" />} Montar vídeo
             </button>
           </div>
-          {building && <p className="small muted" role="status">Montando… {Math.round((job?.progress ?? 0) * 100)}%</p>}
+          {building && <p className="small muted" role="status">Montando… {Math.round((job?.progress ?? 0) * 100)}%. Pode sair desta tela: a montagem continua.</p>}
         </section>
       )}
 
