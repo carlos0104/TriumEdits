@@ -8,9 +8,9 @@ import { ASPECT_LABELS, formatDuration } from "../format";
 import { useApi } from "../hooks";
 
 type Status = { llm_configured: boolean; llm_reason: string; llm_provider: string | null; usage_terms: string };
-type Scene = { narration: string; headline: string; keywords: string[]; seconds: number; asset_id: string | null };
+type Scene = { narration: string; headline: string; keywords: string[]; seconds: number; asset_id: string | null; source_in?: number | null };
 type Material = { id: string; kind: string; title: string; tags: string[]; duration: number | null };
-type Plan = { title: string; aspect_ratio: AspectRatio; source: "ai" | "script"; scenes: Scene[]; materials: Material[] };
+type Plan = { title: string; aspect_ratio: AspectRatio; source: "ai" | "script"; scenes: Scene[]; materials: Material[]; notes?: string };
 type VoiceProvider = { name: string; display_name: string; configured: boolean };
 type VoiceOption = { id: string; name: string; language: string | null };
 type BuildResult = { project_id: string; duration_seconds: number; scenes: number; warnings?: string[] };
@@ -22,7 +22,9 @@ export function CreatorPage() {
   const library = useApi((signal) => api<AssetPage>("/media?limit=200", { signal }), []);
   const voiceProviders = useApi((signal) => api<VoiceProvider[]>("/voice/providers", { signal }), []);
 
-  const [mode, setMode] = useState<"ai" | "script">("ai");
+  const [mode, setMode] = useState<"ai" | "script" | "remake">("ai");
+  const [remakeId, setRemakeId] = useState("");
+  const [wishes, setWishes] = useState("");
   const [prompt, setPrompt] = useState("");
   const [script, setScript] = useState("");
   const [ratio, setRatio] = useState<AspectRatio>("9:16");
@@ -57,6 +59,7 @@ export function CreatorPage() {
   }, [voiceProvider]);
 
   const audio = (library.data?.items ?? []).filter((a) => a.kind === "audio" && a.status === "ready");
+  const videos = (library.data?.items ?? []).filter((a) => a.kind === "video" && a.status === "ready");
   const thumbs = new Map((library.data?.items ?? []).map((a) => [a.id, a]));
 
   async function makePlan(event: FormEvent) {
@@ -65,6 +68,10 @@ export function CreatorPage() {
     setError("");
     setJob(null);
     try {
+      if (mode === "remake") {
+        setPlan(await api<Plan>("/creator/remake", { method: "POST", json: { asset_id: remakeId, wishes, seconds, aspect_ratio: ratio } }));
+        return;
+      }
       const body = mode === "script" ? { prompt, script, seconds, aspect_ratio: ratio } : { prompt, seconds, aspect_ratio: ratio };
       setPlan(await api<Plan>("/creator/plan", { method: "POST", json: body }));
     } catch (err) {
@@ -124,7 +131,7 @@ export function CreatorPage() {
       <header className="page__header">
         <div>
           <h1>Criar com IA</h1>
-          <p className="muted">Descreva o vídeo. A plataforma escreve o roteiro, escolhe arquivos da sua Biblioteca, narra e monta um projeto que você termina no editor.</p>
+          <p className="muted">Descreva o vídeo ou escolha um vídeo pronto para recriar. A plataforma escreve o roteiro, escolhe arquivos da sua Biblioteca, narra e monta um projeto que você termina no editor.</p>
         </div>
       </header>
 
@@ -137,8 +144,29 @@ export function CreatorPage() {
           <button type="button" role="radio" aria-checked={mode === "script"} className={mode === "script" ? "segmented__on" : ""} onClick={() => setMode("script")}>
             Eu escrevo o roteiro
           </button>
+          <button type="button" role="radio" aria-checked={mode === "remake"} className={mode === "remake" ? "segmented__on" : ""} onClick={() => setMode("remake")} disabled={!llmReady}>
+            Recriar um vídeo
+          </button>
         </div>
         {status.data && !llmReady && <p className="small muted">{status.data.llm_reason}</p>}
+        {mode === "remake" ? (
+          <>
+            <p className="small muted">Escolha um vídeo pronto que você enviou (por exemplo, um Reels). A IA assiste, entende a mensagem e escreve uma versão nova e melhor, aproveitando trechos dele.</p>
+            <label className="field">
+              <span>Vídeo para recriar</span>
+              <select value={remakeId} onChange={(e) => setRemakeId(e.target.value)}>
+                <option value="">Escolha um vídeo da Biblioteca</option>
+                {videos.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
+              </select>
+            </label>
+            {videos.length === 0 && <p className="small bad">Envie o vídeo na Biblioteca primeiro.</p>}
+            <label className="field">
+              <span>O que melhorar (opcional)</span>
+              <textarea className="textarea" rows={2} maxLength={1000} value={wishes} onChange={(e) => setWishes(e.target.value)}
+                placeholder="Ex.: mais dinâmico, com gancho forte no começo e chamada para o WhatsApp no fim." />
+            </label>
+          </>
+        ) : (
         <label className="field">
           <span>{mode === "ai" ? "Descreva o vídeo" : "Nome do vídeo"}</span>
           {mode === "ai" ? (
@@ -148,6 +176,7 @@ export function CreatorPage() {
             <input maxLength={200} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Ex.: Feira de inverno" />
           )}
         </label>
+        )}
         {mode === "script" && (
           <label className="field">
             <span>Roteiro (cada frase vira parte de uma cena)</span>
@@ -164,22 +193,23 @@ export function CreatorPage() {
             </label>
           ))}
         </fieldset>
-        {mode === "ai" && (
+        {mode !== "script" && (
           <label className="slider">
             <span>Duração</span>
             <input type="range" min={10} max={120} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} />
             <output>{seconds} s</output>
           </label>
         )}
-        {mode === "ai" && status.data && <p className="small muted">{status.data.usage_terms}</p>}
+        {mode !== "script" && status.data && <p className="small muted">{status.data.usage_terms}</p>}
         {error && !plan && <p role="alert" className="form-error">{error}</p>}
         <div className="row row--end">
           <button type="submit" className="button button--primary"
-            disabled={planning || (mode === "ai" ? !prompt.trim() || !llmReady : !script.trim())}>
+            disabled={planning || (mode === "remake" ? !remakeId || !llmReady : mode === "ai" ? !prompt.trim() || !llmReady : !script.trim())}>
             {planning ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wand2 size={16} aria-hidden="true" />}
-            {mode === "ai" ? " Escrever roteiro" : " Dividir em cenas"}
+            {mode === "remake" ? " Assistir e recriar" : mode === "ai" ? " Escrever roteiro" : " Dividir em cenas"}
           </button>
         </div>
+        {planning && mode === "remake" && <p className="small muted" role="status">Assistindo ao vídeo e escrevendo a nova versão… pode levar 1 ou 2 minutos na primeira vez.</p>}
       </form>
 
       {plan && (
@@ -189,6 +219,7 @@ export function CreatorPage() {
             <span>Nome do projeto</span>
             <input maxLength={255} value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
           </label>
+          {plan.notes && <p className="notes">{plan.notes}</p>}
           <p className="small muted">
             {plan.scenes.length} cenas · cerca de {formatDuration(estimated)}
             {plan.source === "ai" && " · textos entre [colchetes] são para você completar"}
@@ -219,7 +250,7 @@ export function CreatorPage() {
                       </label>
                       <label className="field">
                         <span>Visual</span>
-                        <select value={scene.asset_id ?? ""} onChange={(e) => setScene(i, { asset_id: e.target.value || null })}>
+                        <select value={scene.asset_id ?? ""} onChange={(e) => setScene(i, { asset_id: e.target.value || null, source_in: null })}>
                           <option value="">Sem foto ou vídeo</option>
                           {plan.materials.map((m) => (
                             <option key={m.id} value={m.id}>{m.kind === "video" ? "🎬" : "🖼"} {m.title}</option>
@@ -227,6 +258,7 @@ export function CreatorPage() {
                         </select>
                       </label>
                     </div>
+                    {scene.source_in != null && <p className="small muted">Trecho do vídeo original a partir de {formatDuration(scene.source_in)}</p>}
                   </div>
                 </li>
               );

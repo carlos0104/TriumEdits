@@ -71,7 +71,11 @@ class InheritedLLM(Provider):
         except Exception as exc:  # the inherited engine raises plain exceptions
             raise ProviderError(self.info.name, str(exc), retryable=True) from exc
 
-    def complete_json(self, prompt: str, *, timeout: float = 120) -> str:
+    def sees_images(self) -> bool:
+        """Whether ``complete_json`` can send pictures along with the text."""
+        return self.provider_name() == "gemini"
+
+    def complete_json(self, prompt: str, *, timeout: float = 120, images: list[bytes] | None = None) -> str:
         """Like ``complete`` but for an answer that must be a JSON object.
 
         Gemini is asked for JSON directly (``application/json``) with room for its
@@ -85,10 +89,10 @@ class InheritedLLM(Provider):
 
             with _json_answer():
                 return self.complete(prompt, timeout=timeout)
-        return _gemini_json(prompt, _app_config(), timeout)
+        return _gemini_json(prompt, _app_config(), timeout, images or [])
 
 
-def _gemini_json(prompt: str, app: dict, timeout: float) -> str:
+def _gemini_json(prompt: str, app: dict, timeout: float, images: list[bytes] = ()) -> str:
     from google import genai
     from google.genai import types
 
@@ -105,7 +109,8 @@ def _gemini_json(prompt: str, app: dict, timeout: float) -> str:
     )
     try:
         with genai.Client(api_key=app.get(spec.config_key("api_key"), "")) as client:
-            response = client.models.generate_content(model=model, contents=prompt, config=config)
+            contents = [types.Part.from_bytes(data=img, mime_type="image/jpeg") for img in images] + [prompt]
+            response = client.models.generate_content(model=model, contents=contents if images else prompt, config=config)
     except Exception as exc:
         raise ProviderError("llm", f"gemini ({model}): {exc}", retryable=True) from exc
     candidates = getattr(response, "candidates", None) or []
