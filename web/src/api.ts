@@ -22,6 +22,7 @@ function messageFrom(status: number, body: unknown): string {
   const detail = (body as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
   if (detail && typeof detail === "object" && "message" in detail) return String((detail as { message: unknown }).message);
+  if (status === 403) return "Acesso recusado pelo servidor (403). Recarregue a página e tente de novo.";
   if (status === 422) return "Dados inválidos.";
   if (status >= 500) return "O servidor encontrou um erro. Tente novamente.";
   return `Erro ${status}`;
