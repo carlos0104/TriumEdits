@@ -18,9 +18,9 @@ router = APIRouter(prefix="/api/v2", tags=["platform"])
 
 
 def _include_feature_routers() -> None:
-    from trium.api import auth, automation, creator, dashboard, jobs, media, projects, voice
+    from trium.api import auth, automation, creator, dashboard, images, jobs, media, projects, voice
 
-    for module in (auth, media, projects, jobs, dashboard, automation, voice, creator):
+    for module in (auth, media, projects, jobs, dashboard, automation, voice, creator, images):
         router.include_router(module.router)
 
 

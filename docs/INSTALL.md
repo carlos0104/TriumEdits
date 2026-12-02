@@ -11,6 +11,7 @@ A conta gratuita do GitHub dá cerca de 60 horas de uso por mês (a máquina des
    - `TRIUM_LLM_PROVIDER`: `gemini`
    - `TRIUM_LLM_API_KEY`: sua chave grátis de https://aistudio.google.com/apikey
    - `ELEVENLABS_API_KEY`: opcional
+   - `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN`: opcionais, para **gerar imagens com IA de graça** (veja abaixo)
 2. **Criar**: abra https://codespaces.new/carlos0104/TriumEdits e clique em **Create codespace**. Na primeira vez leva uns 10 minutos.
 3. **Abrir o app**: quando terminar, uma aba abre sozinha com o TriumEdits. Se não abrir, vá na aba **Portas** (embaixo) e clique no globo ao lado de **TriumEdits (7860)**.
 4. **Voltar outro dia**: https://github.com/codespaces, clique no seu codespace. O app liga sozinho.
@@ -46,6 +47,7 @@ No `.env`, preencha:
 | `TRIUM_LLM_PROVIDER` | `gemini` |
 | `TRIUM_LLM_API_KEY` | Sua chave gratuita do Google AI Studio: https://aistudio.google.com/apikey |
 | `ELEVENLABS_API_KEY` | Opcional, se for usar vozes da ElevenLabs |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | Opcionais: gerar imagens com IA (Biblioteca → Gerar imagem) |
 
 O `.env` fica só no servidor. Ele está no `.gitignore` e nunca deve ir para o GitHub.
 
@@ -115,3 +117,14 @@ docker run --rm -v triumedits_storage:/data -v "$PWD":/backup alpine tar czf /ba
 | "Criar" diz que a IA de texto não está configurada | Faltou `TRIUM_LLM_PROVIDER`/`TRIUM_LLM_API_KEY` no `.env`; rode `docker compose up -d` depois de editar |
 | Exportação parada em "Na fila" | O `worker` não está rodando: `docker compose logs worker` |
 | Legendas automáticas falham | O servidor não consegue baixar o modelo do Hugging Face; verifique a internet do servidor |
+
+
+## Gerar imagens com IA de graça (Cloudflare)
+
+O botão **Gerar imagem** da Biblioteca usa o modelo FLUX.1 schnell da Cloudflare Workers AI. O plano gratuito
+dá 10.000 "neurônios" por dia, cerca de 170 a 230 imagens, e o limite volta à meia-noite UTC (21h em Brasília).
+
+1. Crie uma conta grátis em https://dash.cloudflare.com/sign-up (só e-mail e senha; se pedir cartão, pare).
+2. No painel, copie o **Account ID** (menu da conta → "Copy account ID", ou na página "Workers AI").
+3. Crie um token em https://dash.cloudflare.com/profile/api-tokens → **Create Token** → modelo **"Workers AI"** → Create.
+4. Guarde os dois como segredos (`CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN`) e reinicie o app.
