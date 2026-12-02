@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import os
 
+from loguru import logger
+
 from trium.providers.base import Capability, Provider, ProviderError, ProviderInfo, ProviderStatus, Runtime
 
 FREE_HINT = (
@@ -68,3 +70,55 @@ class InheritedLLM(Provider):
             return _generate_response(prompt, app_config=_app_config(), request_timeout=timeout, max_retries=1)
         except Exception as exc:  # the inherited engine raises plain exceptions
             raise ProviderError(self.info.name, str(exc), retryable=True) from exc
+
+    def complete_json(self, prompt: str, *, timeout: float = 120) -> str:
+        """Like ``complete`` but for an answer that must be a JSON object.
+
+        Gemini is asked for JSON directly (``application/json``) with room for its
+        "thinking" tokens, which otherwise eat the inherited engine's 2048-token
+        budget and leave a cut-off or prose answer. Other providers use the
+        inherited engine.
+        """
+        self.require_configured()
+        if self.provider_name() != "gemini":
+            from app.services.llm import _json_answer
+
+            with _json_answer():
+                return self.complete(prompt, timeout=timeout)
+        return _gemini_json(prompt, _app_config(), timeout)
+
+
+def _gemini_json(prompt: str, app: dict, timeout: float) -> str:
+    from google import genai
+    from google.genai import types
+
+    from app.models.llm_provider import get_llm_provider
+
+    spec = get_llm_provider("gemini")
+    model = spec.resolve_model_name(app.get(spec.config_key("model_name"), ""))
+    base_url = app.get(spec.config_key("base_url"), "")
+    config = types.GenerateContentConfig(
+        temperature=0.7,
+        max_output_tokens=16384,
+        response_mime_type="application/json",
+        http_options=types.HttpOptions(timeout=int(timeout * 1000), base_url=base_url or None),
+    )
+    try:
+        with genai.Client(api_key=app.get(spec.config_key("api_key"), "")) as client:
+            response = client.models.generate_content(model=model, contents=prompt, config=config)
+    except Exception as exc:
+        raise ProviderError("llm", f"gemini ({model}): {exc}", retryable=True) from exc
+    candidates = getattr(response, "candidates", None) or []
+    finish = getattr(candidates[0], "finish_reason", None) if candidates else None
+    feedback = getattr(response, "prompt_feedback", None)
+    text = None
+    try:
+        text = response.text
+    except Exception:  # blocked answers raise here in some SDK versions
+        pass
+    if not text:
+        reason = getattr(feedback, "block_reason", None) or getattr(finish, "value", finish) or "sem texto"
+        raise ProviderError("llm", f"gemini ({model}) não devolveu texto: {reason}", retryable=True)
+    if str(getattr(finish, "value", finish) or "").upper() == "MAX_TOKENS":
+        logger.warning(f"gemini ({model}) parou no limite de tokens; tentando ler mesmo assim")
+    return text

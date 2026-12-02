@@ -104,7 +104,7 @@ def create_plan(body: PlanIn, user: CurrentUser, db: Db) -> PlanOut:
         state = llm.status()
         if not state.configured:
             raise HTTPException(status.HTTP_409_CONFLICT, state.reason)
-        complete = llm.complete
+        complete = llm.complete_json
     try:
         plan = make_plan(db, user.id, prompt=body.prompt, script=body.script, seconds=body.seconds,
                          aspect_ratio=body.aspect_ratio, asset_ids=body.asset_ids, complete=complete)
