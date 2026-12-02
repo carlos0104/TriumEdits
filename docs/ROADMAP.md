@@ -5,8 +5,8 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 | Bloco | Fases | Entregas | Portão | Estado |
 | --- | --- | --- | --- | --- |
 | 1 | 1–4 | Auditoria, pesquisa, arquitetura, prioridades | Arquitetura validada | Concluído (02/12/2026) |
-| 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Fase 5 concluída; Fase 6 em revisão |
-| 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | — |
+| 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Concluído |
+| 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | Concluído (teste de ponta a ponta) |
 | 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | — |
 | 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | — |
 
@@ -31,6 +31,18 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Dashboard com números reais e tarefas em andamento
 - [x] Layout desktop (barra lateral) e celular (navegação inferior)
 - [x] Portão: enviar vídeo, vê-lo na biblioteca e reabrir o projeto salvo — passou no teste de ponta a ponta no navegador
+
+## Fases 7–8 — Editor e exportação (concluídas)
+
+- [x] Linha do tempo multifaixa: arrastar, aparar, dividir, excluir, ímã e zoom
+- [x] Textos com cor, fundo, tamanho, alinhamento e posição
+- [x] Posição, escala, rotação, opacidade, brilho, contraste, saturação, velocidade e volume
+- [x] Transição fade
+- [x] Desfazer/refazer e salvamento automático com detecção de conflito
+- [x] Prévia sincronizada no navegador
+- [x] Exportação MP4 em segundo plano com progresso; o resultado vai para a Biblioteca
+- [ ] Proxies de baixa resolução para a prévia de vídeos pesados
+- [ ] Transições crossfade, slide e zoom
 
 ## Pendências
 

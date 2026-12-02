@@ -13,7 +13,10 @@ from sqlalchemy.orm import Session
 
 from trium.api.deps import CurrentUser, Db
 from trium.db.models import (
+    Export,
+    Job,
     MediaAsset,
+    MediaStatus,
     OperationLog,
     Project,
     ProjectAsset,
@@ -21,7 +24,11 @@ from trium.db.models import (
     ProjectRevision,
     User,
 )
+from trium.api.jobs import JobOut, job_out
+from trium.api.media import AssetOut, asset_out, get_owned_asset
+from trium.jobs import service
 from trium.project_format import SCHEMA_VERSION, AspectRatio, ProjectDocument, new_document
+from trium.render.graph import QUALITIES, SUPPORTED_TRANSITIONS
 
 router = APIRouter(tags=["projects"])
 
@@ -248,3 +255,93 @@ def get_revision(project_id: uuid.UUID, number: int, user: CurrentUser, db: Db) 
     if revision is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Versão não encontrada.")
     return revision.document
+
+
+# --- exports -------------------------------------------------------------------
+
+
+class ExportIn(BaseModel):
+    quality: str = Field(default="padrao", pattern="^(alta|padrao|leve)$")
+
+
+class ExportOut(BaseModel):
+    id: uuid.UUID
+    revision: int
+    quality: str
+    created_at: datetime
+    job: JobOut | None
+    asset: AssetOut | None
+
+
+class QualityOut(BaseModel):
+    id: str
+    label: str
+
+
+@router.get("/export-qualities", response_model=list[QualityOut])
+def export_qualities(user: CurrentUser) -> list[QualityOut]:
+    return [QualityOut(id=k, label=v["label"]) for k, v in QUALITIES.items()]
+
+
+def _export_out(db: Session, user: User, export: Export) -> ExportOut:
+    job = db.get(Job, export.job_id) if export.job_id else None
+    asset = None
+    if export.output_asset_id:
+        try:
+            asset = asset_out(get_owned_asset(db, user, export.output_asset_id))
+        except HTTPException:
+            asset = None  # removed from the library later
+    revision = db.get(ProjectRevision, export.revision_id)
+    return ExportOut(
+        id=export.id,
+        revision=revision.number,
+        quality=export.settings.get("quality", "padrao"),
+        created_at=export.created_at,
+        job=job_out(job) if job else None,
+        asset=asset,
+    )
+
+
+@router.post("/projects/{project_id}/exports", response_model=ExportOut, status_code=201, summary="Export the saved version to MP4")
+def create_export(project_id: uuid.UUID, body: ExportIn, user: CurrentUser, db: Db) -> ExportOut:
+    project = _owned_project(db, user, project_id)
+    revision = db.get(ProjectRevision, project.current_revision_id)
+    document = ProjectDocument.model_validate(revision.document)
+    if document.duration <= 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "O projeto está vazio: adicione mídia ou texto à linha do tempo.")
+    for track in document.tracks:
+        for transition in track.transitions:
+            if transition.kind not in SUPPORTED_TRANSITIONS:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"A transição “{transition.kind}” ainda não é suportada na exportação.")
+    ids = document.asset_ids()
+    if ids:
+        assets = db.scalars(
+            select(MediaAsset).where(MediaAsset.id.in_(ids), MediaAsset.owner_id == user.id, MediaAsset.deleted_at.is_(None))
+        ).all()
+        if len(assets) != len(ids):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "O projeto usa arquivos que não estão mais na biblioteca.")
+        if pending := [a.title for a in assets if a.status != MediaStatus.READY]:
+            raise HTTPException(status.HTTP_409_CONFLICT, {"message": "Alguns arquivos ainda não estão prontos.", "assets": pending})
+    export = Export(project_id=project.id, revision_id=revision.id, preset="mp4", settings={"quality": body.quality})
+    db.add(export)
+    db.flush()
+    job = Job(owner_id=user.id, project_id=project.id, kind="render.export", payload={"export_id": str(export.id)})
+    db.add(job)
+    db.flush()
+    export.job_id = job.id
+    _log(db, user, project, "project.exported", revision.id, quality=body.quality)
+    db.commit()
+    try:
+        service.enqueue(db, job)
+    except Exception:
+        db.rollback()
+        service.mark_failed(db, job.id, "Fila de processamento indisponível. Tente de novo em instantes.")
+    db.expire_all()
+    return _export_out(db, user, db.get(Export, export.id))
+
+
+@router.get("/projects/{project_id}/exports", response_model=list[ExportOut])
+def list_exports(project_id: uuid.UUID, user: CurrentUser, db: Db) -> list[ExportOut]:
+    project = _owned_project(db, user, project_id)
+    rows = db.scalars(select(Export).where(Export.project_id == project.id).order_by(Export.created_at.desc()).limit(20))
+    return [_export_out(db, user, e) for e in rows]

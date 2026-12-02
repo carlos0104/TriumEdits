@@ -51,7 +51,7 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `PATCH /media/{id}` | `{title?, folder_id?, tags?}` |
 | `POST /media/{id}/reprocess` | Nova análise de um arquivo com falha (`409` se não falhou) |
 | `DELETE /media/{id}` | Remove da biblioteca (lógico; o original continua guardado). Em uso por projeto → `409` com `projects` |
-| `GET /media/{id}/content` | Arquivo original, com `Range` (busca no vídeo). Tipos fora de vídeo/áudio/imagem vão como download |
+| `GET /media/{id}/content` | Arquivo original, com `Range` (busca no vídeo). `?download=1` força o download. Tipos fora de vídeo/áudio/imagem sempre vão como download |
 | `GET /media/{id}/thumbnail` | Miniatura JPEG |
 | `GET/POST /media-folders`, `PATCH/DELETE /media-folders/{id}` | Pastas aninhadas; nome repetido → `409`; ciclo → `422`; apagar pasta com subpastas → `409`; arquivos voltam para a raiz |
 | `GET /media-tags` | Tags com contagem |
@@ -61,5 +61,8 @@ Lista os provedores de IA, se estão configurados, licença e termos de uso. Nã
 | `PUT /projects/{id}/document` | `{base_revision, document, message?}` → nova revisão. `base_revision` desatualizada → `409` com a revisão atual; documento inválido ou mídia de fora da biblioteca → `422` |
 | `PATCH /projects/{id}`, `DELETE /projects/{id}` | Renomear; mover para a lixeira (revisões preservadas) |
 | `GET /projects/{id}/revisions`, `GET /projects/{id}/revisions/{n}` | Histórico e documento de uma versão |
+| `POST /projects/{id}/exports` | `{quality: alta|padrao|leve}` exporta a versão salva para MP4 (job `render.export`). Projeto vazio ou transição não suportada → `422`; arquivos ainda processando → `409` |
+| `GET /projects/{id}/exports` | Exportações com estado do job e o arquivo gerado |
+| `GET /export-qualities` | Qualidades disponíveis |
 | `GET /jobs`, `GET /jobs/{id}` | Tarefas do usuário (`active=true` só em andamento) |
 | `GET /dashboard` | Totais reais (projetos, arquivos, bytes), projetos e arquivos recentes, tarefas ativas |

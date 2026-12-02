@@ -1,6 +1,18 @@
 # Changelog
 
-## [Não lançado] — Fase 6
+## [Não lançado] — Fases 7 e 8
+
+### Adicionado
+- Editor de vídeo: linha do tempo com faixas de vídeo, sobreposição, áudio e legendas.
+  - Arrastar, aparar, dividir e excluir itens, com ímã e zoom.
+  - Textos; posição, escala, rotação, opacidade e cor de cada item; velocidade e volume.
+  - Transição fade; desfazer/refazer; atalhos de teclado.
+  - Prévia sincronizada e salvamento automático com detecção de conflito.
+- Exportação MP4 (H.264/AAC) em segundo plano, em três qualidades, com progresso. O vídeo exportado entra na Biblioteca.
+- `?download=1` para baixar arquivos.
+- Imagem Docker inclui as fontes Inter e DejaVu para os textos exportados.
+
+## [Fase 6]
 
 ### Adicionado
 - Login com e-mail e senha (scrypt), sessão em cookie HttpOnly, proteção CSRF, limite de 5 tentativas em 15 minutos e CLI para criar contas, trocar senha e desativar usuários.

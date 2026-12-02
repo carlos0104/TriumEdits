@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider, useAuth } from "./auth";
 import { AppShell } from "./components/AppShell";
+import { EditorPage } from "./editor/EditorPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -13,6 +14,7 @@ function Routed() {
   if (!user) return <LoginPage />;
   return (
     <Routes>
+      <Route path="projetos/:id/editar" element={<EditorPage />} />
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
         <Route path="projetos" element={<ProjectsPage />} />

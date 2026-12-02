@@ -19,7 +19,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       const project = await api<Project>("/projects", { method: "POST", json: { title, aspect_ratio: ratio } });
-      navigate(`/projetos/${project.id}`);
+      navigate(`/projetos/${project.id}/editar`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar o projeto.");
       setBusy(false);

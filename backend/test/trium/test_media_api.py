@@ -167,3 +167,10 @@ def test_queue_down_marks_failed_and_reprocess_recovers(member, api, sample_imag
     again = api.post(f"/api/v2/media/{asset['id']}/reprocess").json()
     assert again["asset"]["status"] == "ready"
     assert api.post(f"/api/v2/media/{asset['id']}/reprocess").status_code == 409
+
+
+def test_download_param_forces_attachment(member, api, sample_video):
+    asset = upload(api, sample_video).json()["asset"]
+    response = api.get(asset["content_url"], params={"download": 1})
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert response.headers["content-type"] == "video/mp4"

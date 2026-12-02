@@ -33,7 +33,7 @@ RUN set -u; \
     install_system_dependencies() { \
         apt-get update && \
         apt-get upgrade -y && \
-        apt-get install -y --no-install-recommends git ffmpeg; \
+        apt-get install -y --no-install-recommends git ffmpeg fonts-inter fonts-dejavu-core; \
     }; \
     retry_system_dependencies() { \
         attempt=1; \
