@@ -1,7 +1,60 @@
 # TriumEdits
 
-Plataforma web de criação audiovisual com IA (edição de vídeo, design, legendas, narração e cortes automáticos).
+Plataforma web de criação audiovisual com IA: edição de vídeo com timeline, artes para redes sociais,
+cortes automáticos, legendas, narração e exportação para Reels, Shorts, TikTok, YouTube e WhatsApp.
 
-Este commit inicial importa o backend do [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)
-(licença MIT, commit upstream `7248b48`, 30/11/2026) para `backend/`, sem modificações.
-A licença original está em `backend/LICENSE` e deve ser mantida.
+> Estado atual: **Fase 5 — estrutura do projeto e banco de dados.** Ainda não há interface de edição.
+> O que já funciona está listado em [CHANGELOG.md](CHANGELOG.md); o plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Estrutura do repositório
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `backend/app/` | Backend do [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) (MIT), mantido como motor de mídia e IA: TTS, legendas, LLM, render |
+| `backend/trium/` | Código novo da plataforma: banco, armazenamento, filas, provedores de IA, API `/api/v2` |
+| `backend/test/trium/` | Testes da plataforma |
+| `web/` | Frontend React + TypeScript (Fase 6 em diante) |
+| `docs/` | Documentação técnica |
+
+O código novo fica em `trium/`, separado de `app/`, para que correções do projeto original possam ser
+incorporadas sem conflitos.
+
+## Rodando localmente
+
+Requisitos: Docker com Compose **ou** Python 3.11, PostgreSQL 16, Redis 7 e FFmpeg.
+
+```sh
+cp .env.example .env            # ajuste senhas e chaves; o arquivo não vai para o git
+docker compose up -d db redis   # banco e fila
+cd backend
+uv sync
+uv run alembic upgrade head     # cria as tabelas
+uv run uvicorn app.asgi:app --port 8080
+uv run celery -A trium.jobs.celery_app worker --queues=default,render --concurrency=2
+```
+
+Ou tudo em contêineres: `docker compose up --build`. Verifique em `http://localhost:8080/api/v2/health`.
+
+Detalhes em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Testes
+
+```sh
+cd backend
+export TRIUM_TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/trium_test
+export TRIUM_TEST_REDIS_URL=redis://localhost:6379/15
+uv run pytest test/trium        # plataforma
+uv run pytest test               # tudo, incluindo os testes do MoneyPrinterTurbo
+```
+
+## Documentação
+
+[Arquitetura](docs/ARCHITECTURE.md) · [Banco de dados](docs/DATABASE.md) · [API](docs/API.md) ·
+[Integrações de IA](docs/AI_INTEGRATIONS.md) · [Motor de vídeo](docs/VIDEO_ENGINE.md) ·
+[Implantação](docs/DEPLOYMENT.md) · [Segurança](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) ·
+[Changelog](CHANGELOG.md)
+
+## Licenças
+
+O backend herdado do MoneyPrinterTurbo é MIT; o aviso original está em `backend/LICENSE` e deve ser mantido.
+A licença do código próprio do TriumEdits ainda não foi definida.

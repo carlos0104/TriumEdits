@@ -1,0 +1,65 @@
+# TriumEdits: banco, fila, API e worker. Uso: cp .env.example .env && docker compose up --build
+name: triumedits
+
+x-backend: &backend
+  build:
+    context: ./backend
+  env_file: .env
+  environment:
+    TRIUM_DATABASE_URL: postgresql+psycopg://trium:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/trium
+    TRIUM_REDIS_URL: redis://redis:6379/0
+    TRIUM_STORAGE_ROOT: /data/storage
+  volumes:
+    - storage:/data/storage
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trium
+      POSTGRES_USER: trium
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trium -d trium"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && uvicorn app.asgi:app --host 0.0.0.0 --port 8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    <<: *backend
+    command: celery -A trium.jobs.celery_app worker --loglevel=INFO --queues=default,render --concurrency=2
+
+  # Voz local gratuita (Kokoro, Apache 2.0). Opcional: docker compose --profile kokoro up -d kokoro
+  # Depois defina [kokoro] base_url = "http://kokoro:8880/v1" na configuração do backend.
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    profiles: ["kokoro"]
+    ports:
+      - "127.0.0.1:8880:8880"
+
+volumes:
+  db-data:
+  storage:

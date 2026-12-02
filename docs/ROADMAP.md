@@ -1,0 +1,30 @@
+# Roadmap
+
+Cada bloco termina num portão: um teste de ponta a ponta que precisa passar antes do próximo.
+
+| Bloco | Fases | Entregas | Portão | Estado |
+| --- | --- | --- | --- | --- |
+| 1 | 1–4 | Auditoria, pesquisa, arquitetura, prioridades | Arquitetura validada | Concluído (02/12/2026) |
+| 2 | 5–6 | Estrutura, banco, filas, armazenamento; autenticação, Dashboard e Biblioteca | Enviar um vídeo, vê-lo na biblioteca e reabrir o projeto salvo | Fase 5 em andamento |
+| 3 | 7–8 | Timeline multifaixa, cortes, textos, desfazer/refazer, preview, render FFmpeg em worker | Exportar MP4 montado na timeline sem travar a API | — |
+| 4 | 9–10 | Cenas, silêncios, melhores momentos, Reels 9:16, legendas por palavra, SRT/VTT, Estúdio de Voz | Gerar 3 Reels legendados a partir de um vídeo longo | — |
+| 5 | 11–15 | Editor de artes, criador automático, exportação, APIs oficiais das redes, mobile, testes finais | — | — |
+
+## Fase 5 — Estrutura e banco (em andamento)
+
+- [x] Backend do MoneyPrinterTurbo importado em `backend/`
+- [x] Pacote `trium` com configuração por ambiente
+- [x] PostgreSQL: 14 tabelas e migração inicial testada
+- [x] Armazenamento com deduplicação
+- [x] Celery + Redis com job real (`media.probe`)
+- [x] AI Provider Manager com adaptadores de TTS
+- [x] Formato do documento de projeto
+- [x] API `/api/v2/health` e `/api/v2/providers`
+- [x] docker-compose, CI e documentação
+- [x] Esqueleto do frontend
+
+## Pendências
+
+- Definir a licença do código próprio.
+- Substituir fontes proprietárias herdadas (ver SECURITY.md).
+- Confirmar o plano ElevenLabs da chave da equipe.

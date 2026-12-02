@@ -44,6 +44,14 @@ dependencies = [
     "filelock>=4.2.1,<5",
     # 阿拉伯字母字幕的整形与绘制（HarfBuzz + FreeType，wheel 自带，无需系统库）。
     "khatt[video]==0.4.0",
+    # TriumEdits (pacote trium/): banco, migrações, configuração e filas.
+    "sqlalchemy>=2.0.36,<2.1",
+    "alembic>=1.14,<2",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic-settings>=2.6,<3",
+    # Celery/kombu 5.7 refuse redis-py < 6.1 at runtime and the inherited backend
+    # pins redis==5.2.0. 5.5 is verified with a real worker; revisit with that pin.
+    "celery>=5.5,<5.6",
 ]
 
 [project.scripts]
@@ -92,7 +100,7 @@ show_missing = true
 skip_covered = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["app", "webui"]
+packages = ["app", "webui", "trium"]
 
 # 字体保留中英文默认字体和越南语字体。两个大体积备用字重不进入安装包，
 # 避免 wheel 超过 PyPI 默认文件大小限制；源码版的字体文件保持原样。
@@ -115,7 +123,7 @@ exclude = ["**/.DS_Store", "**/__pycache__", "**/*.pyc", "**/.streamlit"]
 [tool.hatch.build.targets.sdist]
 # 使用白名单，禁止本机配置、凭据、storage、AGENTS.md 等混入源码发行包。
 include = [
-    "/app", "/cli.py", "/webui", "/config.example.toml", "/pyproject.toml",
+    "/app", "/trium", "/cli.py", "/webui", "/config.example.toml", "/pyproject.toml",
     "/uv.lock", "/LICENSE", "/docs/pypi-description.md", "/docs/packaging.md",
     "/test/services/test_packaging.py", "/resource/songs", "/resource/public",
     "/resource/fonts/STHeitiMedium.ttc", "/resource/fonts/MicrosoftYaHeiBold.ttc",
