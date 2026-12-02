@@ -57,7 +57,7 @@ function drawImage(ctx: CanvasRenderingContext2D, layer: ImageLayer, image: Imag
   ctx.save();
   ctx.clip();
   if (!image || !image.width || !image.height) {
-    ctx.fillStyle = "#2a2236";
+    ctx.fillStyle = "#1A2B5C";
     ctx.fill();
     ctx.restore();
     return;

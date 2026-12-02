@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
-import { Logo } from "../components/Logo";
+import { Lockup } from "../components/Logo";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -29,8 +29,7 @@ export function LoginPage() {
     <main className="login">
       <form className="login__card" onSubmit={submit}>
         <div className="login__brand">
-          <Logo size={44} />
-          <h1>TriumEdits</h1>
+          <h1><Lockup width={220} /></h1>
         </div>
         <p className="muted">Entre com a conta criada pelo administrador.</p>
         <label className="field">

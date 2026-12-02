@@ -1,7 +1,7 @@
 import { FolderKanban, Home, Images, LogOut, Mic, Sparkles, Wand2 } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth";
-import { Logo } from "./Logo";
+import { Logo, Wordmark } from "./Logo";
 
 const NAV = [
   { to: "/", label: "Início", icon: Home, end: true },
@@ -19,7 +19,7 @@ export function AppShell() {
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="sidebar__brand">
           <Logo />
-          <span>TriumEdits</span>
+          <Wordmark height={20} />
         </div>
         <nav className="nav">
           {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -39,7 +39,7 @@ export function AppShell() {
       <main className="content">
         <header className="topbar">
           <Logo size={28} />
-          <span className="topbar__title">TriumEdits</span>
+          <span className="topbar__title"><Wordmark height={18} /></span>
           <button type="button" className="icon-button" onClick={() => void logout()} aria-label="Sair">
             <LogOut size={18} />
           </button>

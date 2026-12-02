@@ -1,6 +1,13 @@
 # Changelog
 
-## [Não lançado] — Fase 15
+## [Não lançado] — Identidade visual
+
+### Alterado
+- Tema azul da Trium (marinho #000F39, azul #2264FC, azul-claro #74B0FC) no lugar do roxo.
+- Logo oficial (marca e "TriumEdits") recortada do arquivo original, sem redesenho, na barra lateral, no topo do celular e na tela de entrada.
+- Ícone do navegador, ícone da tela inicial do celular e manifesto do app.
+
+## [Fase 15]
 
 ### Adicionado
 - Legendas animadas: destacar a palavra falada (karaokê), uma palavra por vez ou surgir com impacto, com contorno e cor de destaque. As legendas automáticas já saem nesse estilo.

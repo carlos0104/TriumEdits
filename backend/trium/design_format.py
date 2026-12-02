@@ -83,7 +83,7 @@ class TextLayer(_LayerBase):
 class ShapeLayer(_LayerBase):
     type: Literal["shape"]
     shape: Literal["rect", "ellipse"]
-    fill: Hex | None = "#7C3AED"
+    fill: Hex | None = "#2264FC"
     stroke: Hex | None = None
     stroke_width: float = Field(default=0.0, ge=0, le=500)
     radius: float = Field(default=0.0, ge=0, le=10000)

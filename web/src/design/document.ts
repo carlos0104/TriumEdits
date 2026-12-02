@@ -144,7 +144,7 @@ export function addShape(doc: DesignDoc, shape: ShapeLayer["shape"], patch: Part
     id: newId("shp"),
     type: "shape",
     shape,
-    fill: "#7C3AED",
+    fill: "#2264FC",
     stroke: null,
     stroke_width: 0,
     radius: 0,
