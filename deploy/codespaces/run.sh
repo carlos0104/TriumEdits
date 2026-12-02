@@ -2,7 +2,10 @@
 # Starts (or restarts) TriumEdits in the background. Log: /tmp/triumedits.log
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-[ -d web/dist ] || (cd web && npm run build)
+# Build the web app if it is missing or older than its source (after a git pull).
+if [ ! -f web/dist/index.html ] || [ -n "$(find web/src web/index.html -newer web/dist/index.html -print -quit)" ]; then
+  (cd web && npm run build)
+fi
 
 # Stop a previous run and wait until it is really gone, so the new one does not
 # find the ports busy (and the health check below does not answer from the old one).
