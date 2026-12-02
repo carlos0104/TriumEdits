@@ -212,3 +212,37 @@ def build_creator_project(job_id: str) -> dict:
         with session_scope() as session:
             service.mark_failed(session, jid, message)
         return {"status": "failed"}
+
+
+def _run_creator_plan(job_id: str, *, remake: bool) -> dict:
+    from trium.api import creator as creator_api
+
+    jid = uuid.UUID(job_id)
+    with session_scope() as session:
+        job = service.mark_running(session, jid, stage="remake" if remake else "script")
+        owner_id = job.owner_id
+        request = dict(job.payload.get("request") or {})
+    try:
+        with session_scope() as session:
+            if remake:
+                result = creator_api.run_remake(session, owner_id, creator_api.RemakeIn(**request))
+            else:
+                result = creator_api.run_plan(session, owner_id, creator_api.PlanIn(**request))
+            service.mark_succeeded(session, jid, {"plan": result})
+        return {"status": "succeeded"}
+    except Exception as exc:
+        logger.exception(f"creator {'remake' if remake else 'plan'} job {job_id} failed: {exc}")
+        _, message = creator_api.error_message(exc, remake=remake)
+        with session_scope() as session:
+            service.mark_failed(session, jid, message)
+        return {"status": "failed"}
+
+
+@shared_task(name="trium.creator.plan")
+def creator_plan_task(job_id: str) -> dict:
+    return _run_creator_plan(job_id, remake=False)
+
+
+@shared_task(name="trium.creator.remake")
+def creator_remake_task(job_id: str) -> dict:
+    return _run_creator_plan(job_id, remake=True)

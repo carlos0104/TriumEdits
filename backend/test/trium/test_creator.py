@@ -126,3 +126,14 @@ def test_build_without_voice_or_files(member, api, fake_tts):  # noqa: F811
     assert "narração não foi gerada" in warnings and "Nenhuma foto" in warnings
     project = api.get(f"/api/v2/projects/{job['result']['project_id']}").json()
     assert project["duration_seconds"] == 3
+
+
+@requires_db
+def test_plan_and_remake_run_in_the_background(member, api):
+    job = api.post("/api/v2/creator/plan/start", json={"prompt": "Feira", "script": "Vem aí a feira. Traga a família."})
+    assert job.status_code == 202, job.text
+    job = api.get(f"/api/v2/jobs/{job.json()['id']}").json()
+    assert job["kind"] == "creator.plan" and job["status"] == "succeeded", job
+    assert job["result"]["plan"]["source"] == "script" and job["result"]["plan"]["title"] == "Feira"
+    missing = api.post("/api/v2/creator/remake/start", json={"asset_id": "00000000-0000-0000-0000-000000000001"})
+    assert missing.status_code in (404, 409)

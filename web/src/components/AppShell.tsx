@@ -2,6 +2,7 @@ import { FolderKanban, Home, Images, LogOut, Mic, Sparkles, Wand2 } from "lucide
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth";
 import { Logo, Wordmark } from "./Logo";
+import { ActiveJobs } from "./ActiveJobs";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
@@ -30,6 +31,7 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <ActiveJobs />
         <div className="sidebar__footer">
           <span className="sidebar__user" title={user?.email}>{user?.display_name}</span>
           <ThemeToggle />

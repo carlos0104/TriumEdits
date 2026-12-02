@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 from trium.api.automation import _start
 from trium.api.deps import CurrentUser, Db
 from trium.api.jobs import JobOut, job_out
+from trium.db.models import MediaAsset
 from trium.creator import PlanError, make_plan
 from trium.remake import remake_plan
 from trium.providers import ProviderError, get_llm
@@ -99,26 +100,55 @@ def creator_status(user: CurrentUser) -> CreatorStatus:
     )
 
 
+def _llm_or_409():
+    llm = get_llm()
+    state = llm.status()
+    if not state.configured:
+        raise HTTPException(status.HTTP_409_CONFLICT, state.reason)
+    return llm
+
+
+def run_plan(db, owner_id: uuid.UUID, body: PlanIn) -> dict:
+    """Write (or split) the script. Raises ProviderError / PlanError; see ``error_message``."""
+    use_script = bool((body.script or "").strip())
+    complete = None if use_script else get_llm().complete_json
+    plan = make_plan(db, owner_id, prompt=body.prompt, script=body.script, seconds=body.seconds,
+                     aspect_ratio=body.aspect_ratio, asset_ids=body.asset_ids, complete=complete)
+    return PlanOut(**plan).model_dump(mode="json")
+
+
+def run_remake(db, owner_id: uuid.UUID, body: RemakeIn) -> dict:
+    llm = get_llm()
+    plan = remake_plan(
+        db, owner_id, asset_id=body.asset_id, seconds=body.seconds, aspect_ratio=body.aspect_ratio, wishes=body.wishes,
+        complete=lambda prompt, images: llm.complete_json(prompt, images=images, timeout=180), sees_images=llm.sees_images(),
+    )
+    return PlanOut(**{k: v for k, v in plan.items() if k != "understood"}).model_dump(mode="json")
+
+
+def error_message(exc: Exception, *, remake: bool) -> tuple[int, str]:
+    """HTTP status and a pt-BR message the person can act on (no keys, no stack traces)."""
+    if isinstance(exc, LookupError):
+        return status.HTTP_404_NOT_FOUND, "Vídeo não encontrado."
+    if isinstance(exc, ProviderError):
+        return status.HTTP_502_BAD_GATEWAY, explain_provider_error(exc)
+    if isinstance(exc, PlanError):
+        if remake:
+            return status.HTTP_502_BAD_GATEWAY, f"Não deu para recriar este vídeo: {exc}. Tente de novo."
+        return status.HTTP_502_BAD_GATEWAY, "O modelo de texto devolveu um roteiro que não deu para usar. Tente de novo."
+    return status.HTTP_500_INTERNAL_SERVER_ERROR, "Não foi possível preparar o roteiro. Tente de novo."
+
+
 @router.post("/plan", response_model=PlanOut, summary="Write (or split) the script and pick files for each scene")
 def create_plan(body: PlanIn, user: CurrentUser, db: Db) -> PlanOut:
-    use_script = bool((body.script or "").strip())
-    complete = None
-    if not use_script:
-        llm = get_llm()
-        state = llm.status()
-        if not state.configured:
-            raise HTTPException(status.HTTP_409_CONFLICT, state.reason)
-        complete = llm.complete_json
+    if not (body.script or "").strip():
+        _llm_or_409()
     try:
-        plan = make_plan(db, user.id, prompt=body.prompt, script=body.script, seconds=body.seconds,
-                         aspect_ratio=body.aspect_ratio, asset_ids=body.asset_ids, complete=complete)
-    except ProviderError as exc:
-        logger.warning(f"creator plan: provider error: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, explain_provider_error(exc)) from None
-    except PlanError as exc:
-        logger.warning(f"creator plan: unusable answer: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "O modelo de texto devolveu um roteiro que não deu para usar. Tente de novo.") from None
-    return PlanOut(**plan)
+        return PlanOut(**run_plan(db, user.id, body))
+    except (ProviderError, PlanError) as exc:
+        logger.warning(f"creator plan failed: {exc}")
+        code, message = error_message(exc, remake=False)
+        raise HTTPException(code, message) from None
 
 
 class RemakeIn(BaseModel):
@@ -130,24 +160,30 @@ class RemakeIn(BaseModel):
 
 @router.post("/remake", response_model=PlanOut, summary="Understand a finished video and plan a better version")
 def remake(body: RemakeIn, user: CurrentUser, db: Db) -> PlanOut:
-    llm = get_llm()
-    state = llm.status()
-    if not state.configured:
-        raise HTTPException(status.HTTP_409_CONFLICT, state.reason)
+    _llm_or_409()
     try:
-        plan = remake_plan(
-            db, user.id, asset_id=body.asset_id, seconds=body.seconds, aspect_ratio=body.aspect_ratio, wishes=body.wishes,
-            complete=lambda prompt, images: llm.complete_json(prompt, images=images, timeout=180), sees_images=llm.sees_images(),
-        )
-    except LookupError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Vídeo não encontrado.") from None
-    except ProviderError as exc:
-        logger.warning(f"creator remake: provider error: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, explain_provider_error(exc)) from None
-    except PlanError as exc:
-        logger.warning(f"creator remake: unusable answer: {exc}")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Não deu para recriar este vídeo: {exc}. Tente de novo.") from None
-    return PlanOut(**{k: v for k, v in plan.items() if k != "understood"})
+        return PlanOut(**run_remake(db, user.id, body))
+    except (LookupError, ProviderError, PlanError) as exc:
+        logger.warning(f"creator remake failed: {exc}")
+        code, message = error_message(exc, remake=True)
+        raise HTTPException(code, message) from None
+
+
+# Background versions: the work runs in the worker, so leaving the page does not stop it.
+@router.post("/plan/start", response_model=JobOut, status_code=202, summary="Start writing the script in the background")
+def start_plan(body: PlanIn, user: CurrentUser, db: Db) -> JobOut:
+    if not (body.script or "").strip():
+        _llm_or_409()
+    return job_out(_start(db, user, "creator.plan", {"request": body.model_dump(mode="json")}))
+
+
+@router.post("/remake/start", response_model=JobOut, status_code=202, summary="Start a remake in the background")
+def start_remake(body: RemakeIn, user: CurrentUser, db: Db) -> JobOut:
+    _llm_or_409()
+    asset = db.get(MediaAsset, body.asset_id)
+    if asset is None or asset.owner_id != user.id or asset.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Vídeo não encontrado.")
+    return job_out(_start(db, user, "creator.remake", {"request": body.model_dump(mode="json"), "title": asset.title}))
 
 
 @router.post("/build", response_model=JobOut, status_code=202, summary="Build an editable project from the plan")

@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status
+from loguru import logger
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -29,12 +30,18 @@ class VoiceProviderOut(BaseModel):
     reason: str
     usage_terms: str
     characters_this_month: int
+    account: str = ""
 
 
 class VoiceOut(BaseModel):
     id: str
     name: str
     language: str | None
+
+
+class VoiceCatalogOut(BaseModel):
+    voices: list[VoiceOut]
+    note: str = ""
 
 
 class GenerateIn(BaseModel):
@@ -73,22 +80,44 @@ def voice_providers(user: CurrentUser, db: Db) -> list[VoiceProviderOut]:
             name=provider.info.name, display_name=provider.info.display_name, configured=state.configured,
             reason=state.reason, usage_terms=provider.info.usage_terms,
             characters_this_month=int(used.get(provider.info.name, 0)),
+            account=_account(provider) if state.configured else "",
         ))
     return out
 
 
-@router.get("/providers/{name}/voices", response_model=list[VoiceOut])
-def provider_voices(name: str, user: CurrentUser) -> list[VoiceOut]:
+def _account(provider) -> str:
+    try:
+        return provider.account_summary()
+    except Exception as exc:  # never break the page because the plan could not be read
+        logger.warning(f"voice account summary failed for {provider.info.name}: {type(exc).__name__}")
+        return ""
+
+
+def _catalog(name: str) -> VoiceCatalogOut:
     try:
         provider = tts_provider(name)
-        voices = provider.list_voices()
+        voices, note = provider.voice_catalog()
     except LookupError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Provedor desconhecido.") from None
     except ProviderError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Provedor indisponível: {exc}") from None
-    except Exception:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Não foi possível listar as vozes agora.") from None
-    return [VoiceOut(id=v.id, name=v.name, language=v.language) for v in voices]
+        message = str(exc).split(": ", 1)[-1]
+        raise HTTPException(status.HTTP_409_CONFLICT, message) from None
+    except Exception as exc:
+        logger.warning(f"voice list failed for {name}: {type(exc).__name__}: {exc}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Não foi possível listar as vozes agora. Tente de novo em instantes.") from None
+    if not voices and not note:
+        note = "Este provedor não devolveu nenhuma voz."
+    return VoiceCatalogOut(voices=[VoiceOut(id=v.id, name=v.name, language=v.language) for v in voices], note=note)
+
+
+@router.get("/providers/{name}/voices", response_model=list[VoiceOut])
+def provider_voices(name: str, user: CurrentUser) -> list[VoiceOut]:
+    return _catalog(name).voices
+
+
+@router.get("/providers/{name}/catalog", response_model=VoiceCatalogOut, summary="Voices plus a note explaining fallbacks")
+def provider_catalog(name: str, user: CurrentUser) -> VoiceCatalogOut:
+    return _catalog(name)
 
 
 def _generation_out(db, user, g: VoiceGeneration) -> GenerationOut:
