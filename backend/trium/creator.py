@@ -224,7 +224,7 @@ CAPTION_STYLE = {
     "font_family": "Inter", "font_size": 72, "color": "#FFFFFF", "background": None, "bold": True, "align": "center",
     "animation": "karaoke", "highlight": "#FACC15", "outline": True,
 }
-HEADLINE_STYLE = {"font_family": "Inter", "font_size": 96, "color": "#FFFFFF", "background": "#7C3AEDCC", "bold": True, "align": "center"}
+HEADLINE_STYLE = {"font_family": "Inter", "font_size": 96, "color": "#FFFFFF", "background": "#2264FCCC", "bold": True, "align": "center"}
 
 
 def approximate_captions(scenes: list[dict], starts: list[float], durations: list[float], y: float) -> list[dict]:

@@ -231,7 +231,7 @@ function ShapeControls({ layer, set }: { layer: ShapeLayer; set: SetFn }) {
     <Group title={layer.shape === "ellipse" ? "Círculo" : "Retângulo"}>
       <label className="field field--row">
         <span>Preenchimento</span>
-        <input type="checkbox" checked={layer.fill != null} onChange={(e) => setShape({ fill: e.target.checked ? "#7C3AED" : null }, "fill-on")} />
+        <input type="checkbox" checked={layer.fill != null} onChange={(e) => setShape({ fill: e.target.checked ? "#2264FC" : null }, "fill-on")} />
         {layer.fill != null && <input type="color" aria-label="Cor de preenchimento" value={layer.fill.slice(0, 7)} onChange={(e) => setShape({ fill: e.target.value }, "fill")} />}
       </label>
       <label className="field field--row">

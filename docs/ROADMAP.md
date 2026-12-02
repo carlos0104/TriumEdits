@@ -102,6 +102,10 @@ Cada bloco termina num portão: um teste de ponta a ponta que precisa passar ant
 - [x] Guia de instalação passo a passo (INSTALL.md)
 - [x] Suíte completa de testes da plataforma e do frontend
 
+## Identidade visual (concluída)
+
+- [x] Cores da Trium e a logo oficial (arquivos em `web/public/brand`, recortados do original com fundo transparente)
+
 ## Pendências
 
 - Definir a licença do código próprio.
