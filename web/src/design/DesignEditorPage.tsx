@@ -152,7 +152,7 @@ function DesignEditor({ project, library }: { project: Project; library: Asset[]
         </button>
         <span className={`save-state save-state--${autosave.state}`} role="status">
           <SaveIcon size={14} className={autosave.state === "saving" ? "spin" : undefined} aria-hidden="true" />
-          {SAVE_LABELS[autosave.state]}
+          <span className="save-state__label">{SAVE_LABELS[autosave.state]}</span>
         </span>
         <button type="button" className="button button--primary" onClick={() => setExporting(true)} disabled={!fontsReady}>
           <Upload size={16} aria-hidden="true" /> Exportar

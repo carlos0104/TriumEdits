@@ -82,13 +82,21 @@ export function Timeline(props: Props) {
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   function beginDrag(event: ReactPointerEvent, clip: Clip, mode: Drag["mode"]) {
     event.stopPropagation();
+    // On touch screens the first tap only selects, so a swipe over the clips still scrolls the timeline.
+    // Once selected, the clip stops panning (CSS touch-action) and can be dragged or trimmed.
+    if (event.pointerType === "touch" && props.selectedId !== clip.id) {
+      props.onSelect(clip.id);
+      return;
+    }
     event.preventDefault();
     props.onSelect(clip.id);
     drag.current = {
@@ -127,9 +135,11 @@ export function Timeline(props: Props) {
       drag.current = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   function onDrop(event: DragEvent, track: Track) {

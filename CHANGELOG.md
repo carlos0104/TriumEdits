@@ -1,6 +1,12 @@
 # Changelog
 
-## [Não lançado] — Fase 13
+## [Não lançado] — Fase 14
+
+### Alterado
+- Editor de vídeo no celular: barra compacta, linha do tempo por toque (tocar seleciona, arrastar move o item selecionado, alças maiores).
+- Barra de navegação e janelas respeitam a área segura do iPhone.
+
+## [Fase 13]
 
 ### Adicionado
 - Exportação em WebM (VP9 + Opus) além de MP4.
