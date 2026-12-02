@@ -1,0 +1,30 @@
+{
+  "name": "TriumEdits",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "remoteEnv": {
+    "TRIUM_APP_ROOT": "${containerWorkspaceFolder}",
+    "TRIUM_WEB_ROOT": "${containerWorkspaceFolder}/web/dist",
+    "TRIUM_DATA": "/workspaces/.trium-data",
+    "TRIUM_COOKIE_SECURE": "true",
+    "TRIUM_WHISPER_MODEL": "base",
+    "PYTHONPATH": "${containerWorkspaceFolder}/backend"
+  },
+  "postCreateCommand": "bash deploy/codespaces/setup.sh",
+  "postStartCommand": "bash deploy/codespaces/run.sh",
+  "forwardPorts": [7860],
+  "portsAttributes": {
+    "7860": { "label": "TriumEdits", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
+  "secrets": {
+    "TRIUM_ADMIN_EMAIL": { "description": "E-mail para entrar no TriumEdits" },
+    "TRIUM_ADMIN_PASSWORD": { "description": "Senha para entrar (mínimo 10 caracteres)" },
+    "TRIUM_LLM_PROVIDER": { "description": "IA de texto do criador: gemini" },
+    "TRIUM_LLM_API_KEY": { "description": "Chave grátis do Google AI Studio (aistudio.google.com/apikey)" },
+    "ELEVENLABS_API_KEY": { "description": "Opcional: vozes da ElevenLabs" }
+  }
+}

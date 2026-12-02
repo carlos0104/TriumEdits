@@ -1,5 +1,24 @@
 # Guia de instalação
 
+## Jeito mais fácil: GitHub Codespaces (grátis, sem cartão)
+
+Roda o TriumEdits num computador do GitHub, pelo navegador. Só você acessa, e os projetos ficam guardados.
+A conta gratuita do GitHub dá cerca de 60 horas de uso por mês (a máquina desliga sozinha depois de 30 minutos parada).
+
+1. **Senhas e chaves** (uma vez só): abra https://github.com/settings/codespaces, em *Codespaces secrets* clique em **New secret** e crie cada uma abaixo, marcando o repositório `carlos0104/TriumEdits` em *Repository access*:
+   - `TRIUM_ADMIN_EMAIL`: seu e-mail para entrar no app
+   - `TRIUM_ADMIN_PASSWORD`: a senha para entrar (10 caracteres ou mais)
+   - `TRIUM_LLM_PROVIDER`: `gemini`
+   - `TRIUM_LLM_API_KEY`: sua chave grátis de https://aistudio.google.com/apikey
+   - `ELEVENLABS_API_KEY`: opcional
+2. **Criar**: abra https://codespaces.new/carlos0104/TriumEdits e clique em **Create codespace**. Na primeira vez leva uns 10 minutos.
+3. **Abrir o app**: quando terminar, uma aba abre sozinha com o TriumEdits. Se não abrir, vá na aba **Portas** (embaixo) e clique no globo ao lado de **TriumEdits (7860)**.
+4. **Voltar outro dia**: https://github.com/codespaces, clique no seu codespace. O app liga sozinho.
+
+Para receber atualizações do código, no terminal do codespace: `git pull && bash deploy/codespaces/setup.sh && bash deploy/codespaces/run.sh`.
+
+## Servidor próprio (Docker)
+
 Passo a passo para colocar o TriumEdits no ar num servidor seu (ou no seu computador). Leva uns 20 minutos, a maior parte esperando o Docker baixar e montar as imagens.
 
 ## 1. O que você precisa
