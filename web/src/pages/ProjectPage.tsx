@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Clapperboard, Pencil, Trash2 } from "lucide-react";
 import { api, ApiError, type Project, type Revision } from "../api";
 import { AspectBox } from "../components/AspectBox";
 import { Modal } from "../components/Modal";
@@ -72,6 +72,9 @@ export function ProjectPage() {
           </div>
         </div>
         <div className="row">
+          <Link to={`/projetos/${p.id}/editar`} className="button button--primary">
+            <Clapperboard size={16} aria-hidden="true" /> Abrir no editor
+          </Link>
           <button type="button" className="button" onClick={() => { setTitle(p.title); setRenaming(true); }}>
             <Pencil size={16} aria-hidden="true" /> Renomear
           </button>
@@ -84,9 +87,6 @@ export function ProjectPage() {
 
       <section className="panel">
         <h2>Linha do tempo</h2>
-        <p className="muted small">
-          O projeto está salvo e pode ser reaberto. A edição na linha do tempo chega na Fase 7 (editor de vídeo).
-        </p>
         <ul className="tracks">
           {p.document.tracks.map((t) => (
             <li key={t.id}>
