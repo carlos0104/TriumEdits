@@ -62,6 +62,13 @@
 
 - PNG/JPG vêm do editor de artes; SRT/VTT, da faixa de legendas.
 
+## Legendas animadas (Fase 15)
+
+- Estilo do texto: `animation` (`none`, `karaoke`, `word`, `pop`), `highlight` (cor da palavra falada) e `outline` (contorno preto de 8% do tamanho).
+- `word_starts` no item de texto guarda quando cada palavra começa (da transcrição). Se o texto for editado e o número de palavras mudar, o tempo é distribuído pelo tamanho das palavras. A regra é a mesma no Python (`TextClip.word_spans`) e no editor (`wordSpans`); dividir ou aparar a legenda desloca os tempos.
+- Na exportação, `karaoke` e `word` viram um PNG por palavra (mesma quebra de linha em todos, sem tremer); `word` e `pop` crescem de 70% a 100% em 0,12 s com `scale=…:eval=frame`.
+- Legendas novas (Reels automáticos, criador e "Gerar legendas") já saem com `karaoke`, contorno e destaque amarelo.
+
 ## Planejado
 
 1. Proxies de baixa resolução gerados na importação, para o preview no navegador.

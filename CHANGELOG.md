@@ -1,6 +1,16 @@
 # Changelog
 
-## [Não lançado] — Fase 14
+## [Não lançado] — Fase 15
+
+### Adicionado
+- Legendas animadas: destacar a palavra falada (karaokê), uma palavra por vez ou surgir com impacto, com contorno e cor de destaque. As legendas automáticas já saem nesse estilo.
+- Serviço `web` no Docker Compose: o app completo sobe com um comando em http://localhost:8000.
+- Guia de instalação (`docs/INSTALL.md`).
+
+### Alterado
+- O build das imagens usa os espelhos oficiais do Debian e do PyPI.
+
+## [Fase 14]
 
 ### Alterado
 - Editor de vídeo no celular: barra compacta, linha do tempo por toque (tocar seleciona, arrastar move o item selecionado, alças maiores).

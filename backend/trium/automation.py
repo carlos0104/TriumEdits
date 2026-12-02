@@ -47,6 +47,13 @@ def cover_scale(media_w: int, media_h: int, canvas_w: int, canvas_h: int) -> flo
     return round(cover / contain, 4)
 
 
+# Reels-style captions: big bold words with an outline, the spoken word in yellow.
+CAPTION_STYLE = {
+    "font_family": "Inter", "font_size": 80, "color": "#FFFFFF", "background": None, "bold": True, "align": "center",
+    "animation": "karaoke", "highlight": "#FACC15", "outline": True,
+}
+
+
 def caption_clips(words: list[dict], source_start: float, source_end: float, *, y: float = 0.72) -> list[dict]:
     """Caption text clips for the words inside [source_start, source_end], timed on the new timeline."""
     inside = [w for w in words if w["start"] >= source_start - 0.05 and w["end"] <= source_end + 0.05]
@@ -62,7 +69,8 @@ def caption_clips(words: list[dict], source_start: float, source_end: float, *, 
             "text": cue.text,
             "start": round(start, 3),
             "duration": round(end - start, 3),
-            "style": {"font_family": "Inter", "font_size": 76, "color": "#FFFFFF", "background": "#000000B3", "bold": True, "align": "center"},
+            "style": dict(CAPTION_STYLE),
+            "word_starts": [round(max(0.0, w - source_start - start), 3) for w in cue.word_starts] or None,
             "transform": {"x": 0.5, "y": y, "scale": 1, "rotation": 0, "opacity": 1},
         })
     return clips

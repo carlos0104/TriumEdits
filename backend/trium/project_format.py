@@ -53,6 +53,11 @@ class TextStyle(_Model):
     background: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
     bold: bool = False
     align: Literal["left", "center", "right"] = "center"
+    # Animated captions (Reels style). "karaoke" colours the word being spoken, "word" shows one word
+    # at a time with a pop, "pop" makes the whole text pop in.
+    animation: Literal["none", "karaoke", "word", "pop"] = "none"
+    highlight: str = Field(default="#FACC15", pattern=r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+    outline: bool = False
 
 
 class _ClipBase(_Model):
@@ -81,6 +86,35 @@ class TextClip(_ClipBase):
     text: str = Field(max_length=5000)
     style: TextStyle = Field(default_factory=TextStyle)
     transform: Transform = Field(default_factory=Transform)
+    # When each word starts, in seconds from the clip start (from the transcript). Optional.
+    word_starts: list[Annotated[float, Field(ge=0)]] | None = Field(default=None, max_length=1000)
+
+    def word_spans(self) -> list[tuple[str, float, float]]:
+        """(word, start, end) relative to the clip. Mirrors wordSpans() in web/src/editor/document.ts.
+
+        Uses the transcript timing when it still matches the text; otherwise (text edited, no
+        transcript) spreads the clip duration over the words by their length.
+        """
+        tokens = self.text.split()
+        if not tokens:
+            return []
+        n, total = len(tokens), self.duration
+        starts = self.word_starts
+        if starts is None or len(starts) != n:
+            weights = [len(t) + 2 for t in tokens]
+            whole = sum(weights)
+            starts, acc = [], 0.0
+            for w in weights:
+                starts.append(total * acc / whole)
+                acc += w
+        starts = [min(max(0.0, s), total) for s in starts]
+        starts[0] = 0.0
+        spans = []
+        for i, token in enumerate(tokens):
+            start = max(starts[i], spans[-1][2] if spans else 0.0)
+            end = total if i + 1 == n else min(total, max(start, starts[i + 1]))
+            spans.append((token, round(start, 4), round(end, 4)))
+        return spans
 
 
 Clip = Annotated[MediaClip | TextClip, Field(discriminator="type")]

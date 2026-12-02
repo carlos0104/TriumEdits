@@ -1,9 +1,13 @@
-# TriumEdits: banco, fila, API e worker. Uso: cp .env.example .env && docker compose up --build
+# TriumEdits completo: app web, API, worker, banco e fila.
+# Uso: cp .env.example .env && docker compose up --build -d  ->  http://localhost:8000
 name: triumedits
 
 x-backend: &backend
   build:
     context: ./backend
+    args:
+      DOCKER_BUILD_MIRROR: default   # espelhos oficiais (os padrões do projeto original são da China)
+      PIP_USE_OFFICIAL: "1"
   env_file: .env
   environment:
     TRIUM_DATABASE_URL: postgresql+psycopg://trium:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/trium
@@ -53,6 +57,14 @@ services:
   worker:
     <<: *backend
     command: celery -A trium.jobs.celery_app worker --loglevel=INFO --queues=default,render --concurrency=2
+
+  web:
+    build:
+      context: ./web
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8000:80"
 
   # Voz local gratuita (Kokoro, Apache 2.0). Opcional: docker compose --profile kokoro up -d kokoro
   # Depois defina [kokoro] base_url = "http://kokoro:8880/v1" na configuração do backend.

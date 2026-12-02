@@ -18,6 +18,32 @@ from trium.render.settings import QUALITIES, ExportSettings, ResolvedExport, out
 __all__ = ["QUALITIES", "ExportSettings", "build_render", "parse_progress", "RenderError", "MediaInput", "RenderPlan"]
 
 SUPPORTED_TRANSITIONS = {"fade"}
+POP_ANIMATIONS = {"pop", "word"}
+POP_FROM = 0.7
+POP_SECONDS = 0.12
+
+
+def _expand_animated(clips: list) -> list[tuple]:
+    """Split karaoke / one-word captions into one timed piece per word; other clips pass through.
+
+    Each piece is drawn as its own PNG with the spoken word highlighted, so the export needs no
+    per-frame text drawing and matches the preview word for word.
+    """
+    out: list[tuple] = []
+    for clip in clips:
+        animation = clip.style.animation if isinstance(clip, TextClip) else "none"
+        spans = clip.word_spans() if animation in ("karaoke", "word") else []
+        if not spans:
+            out.append((clip, None))
+            continue
+        for i, (word, start, end) in enumerate(spans):
+            if end - start < 1e-3:
+                continue
+            update = {"id": f"{clip.id}~{i}", "start": clip.start + start, "duration": end - start, "word_starts": None}
+            if animation == "word":
+                update["text"] = word
+            out.append((clip.model_copy(update=update), 0 if animation == "word" else i))
+    return out
 
 
 class RenderError(ValueError):
@@ -40,7 +66,7 @@ class RenderPlan:
     duration: float
     width: int
     height: int
-    text_images: list[tuple[TextClip, Path]] = field(default_factory=list)
+    text_images: list[tuple[TextClip, Path, int | None]] = field(default_factory=list)
     resolved: ResolvedExport | None = None
 
 
@@ -78,7 +104,7 @@ def _fades(track: Track, clip, ordered: list) -> list[tuple[str, float, float]]:
     if out is not None:
         half = min(out.duration / 2, clip.duration)
         fades.append(("out", clip.duration - half, half))
-    index = ordered.index(clip)
+    index = next((i for i, c in enumerate(ordered) if c.id == clip.id), 0)  # word pieces are not in the track
     if index > 0:
         previous = ordered[index - 1]
         incoming = next((t for t in track.transitions if t.after_clip_id == previous.id), None)
@@ -117,7 +143,7 @@ def build_render(
     args: list[str] = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-protocol_whitelist", "file,pipe"]
     filters: list[str] = []
     audio_labels: list[str] = []
-    text_images: list[tuple[TextClip, Path]] = []
+    text_images: list[tuple[TextClip, Path, int | None]] = []
     input_count = 0
 
     def add_input(*input_args: str) -> int:
@@ -136,13 +162,13 @@ def build_render(
         for transition in track.transitions:
             if transition.kind not in SUPPORTED_TRANSITIONS:
                 raise RenderError(f"A transição “{transition.kind}” ainda não é suportada na exportação.")
-        for clip in ordered:
+        for clip, active in _expand_animated(ordered):
             visual = None  # (input label, natural width, natural height)
             if isinstance(clip, TextClip):
                 if track.hidden:
                     continue
                 png = text_dir / f"{clip.id}.png"
-                text_images.append((clip, png))
+                text_images.append((clip, png, active))
                 idx = add_input("-loop", "1", "-framerate", _num(fps), "-t", _num(clip.duration), "-i", str(png))
                 # Natural size is known only after drawing; the PNG is drawn before running.
                 visual = (f"{idx}:v", None, None)
@@ -199,6 +225,10 @@ def build_render(
             for kind, start, duration in _fades(track, clip, ordered):
                 if duration > 0:
                     chain.append(f"fade=t={kind}:st={_num(start)}:d={_num(duration)}:alpha=1")
+            if isinstance(clip, TextClip) and clip.style.animation in POP_ANIMATIONS:
+                # Grow from 70% to full size in POP_SECONDS (same curve as the editor preview).
+                grow = f"min(1,{_num(1 - POP_FROM)}*t/{_num(POP_SECONDS)}+{_num(POP_FROM)})"
+                chain.append(f"scale=w='max(2,trunc(iw*{grow}/2)*2)':h='max(2,trunc(ih*{grow}/2)*2)':eval=frame")
             chain.append(f"trim=duration={_num(clip.duration)}")
             chain.append(f"setpts=PTS+{_num(clip.start)}/TB")
             layer += 1

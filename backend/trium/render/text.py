@@ -58,8 +58,11 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: float) -> list[
     return lines
 
 
-def render_text(clip: TextClip, canvas_width: int, output: Path) -> Path:
-    """Draw the text block (90% of the canvas wide, like the editor preview)."""
+def render_text(clip: TextClip, canvas_width: int, output: Path, active: int | None = None) -> Path:
+    """Draw the text block (90% of the canvas wide, like the editor preview).
+
+    ``active`` is the index of the word drawn in the highlight colour (animated captions).
+    """
     style = clip.style
     size = max(1, round(style.font_size))
     font = ImageFont.truetype(str(font_path(style.bold)), size)
@@ -72,6 +75,9 @@ def render_text(clip: TextClip, canvas_width: int, output: Path) -> Path:
     image = Image.new("RGBA", (round(block_width), height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     color = _rgba(style.color)
+    highlight = _rgba(style.highlight)
+    stroke = max(1, round(size * 0.08)) if style.outline else 0
+    word_index = 0
     for i, line in enumerate(lines):
         width = draw.textlength(line, font=font)
         if style.align == "left":
@@ -87,6 +93,17 @@ def render_text(clip: TextClip, canvas_width: int, output: Path) -> Path:
                 fill=_rgba(style.background),
             )
         # Vertically centre the glyphs in the 1.2 line box, like CSS does.
-        draw.text((x, top + line_height / 2), line, font=font, fill=color, anchor="lm")
+        y = top + line_height / 2
+        words = line.split(" ")
+        if active is None:
+            draw.text((x, y), line, font=font, fill=color, anchor="lm", stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
+        else:
+            space = draw.textlength(" ", font=font)
+            for word in words:
+                if word:
+                    fill = highlight if word_index == active else color
+                    draw.text((x, y), word, font=font, fill=fill, anchor="lm", stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
+                    word_index += 1
+                x += draw.textlength(word, font=font) + space
     image.save(output)
     return output

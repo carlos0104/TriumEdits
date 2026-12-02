@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { findClip, setTransition, updateClip, type Doc, type MediaClip, type TextClip, type Transform } from "./document";
+import { findClip, setTransition, updateClip, type Doc, type MediaClip, type TextAnimation, type TextClip, type Transform } from "./document";
 import type { EditorAsset } from "./types";
 import { AutoTools } from "./AutoTools";
 import { formatDuration } from "../format";
@@ -79,6 +79,27 @@ export function Inspector({ doc, selectedId, assets, onChange }: Props) {
             <label className="field field--inline">
               <span>Negrito</span>
               <input type="checkbox" checked={clip.style.bold} onChange={(e) => set({ style: { ...clip.style, bold: e.target.checked } }, "bold")} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Animação</span>
+            <select value={clip.style.animation ?? "none"} onChange={(e) => set({ style: { ...clip.style, animation: e.target.value as TextAnimation } }, "animation")}>
+              <option value="none">Nenhuma</option>
+              <option value="karaoke">Destacar a palavra falada</option>
+              <option value="word">Uma palavra por vez</option>
+              <option value="pop">Surgir com impacto</option>
+            </select>
+          </label>
+          <div className="row">
+            {(clip.style.animation === "karaoke" || clip.style.animation === "word") && (
+              <label className="field field--inline">
+                <span>Destaque</span>
+                <input type="color" value={(clip.style.highlight ?? "#FACC15").slice(0, 7)} onChange={(e) => set({ style: { ...clip.style, highlight: e.target.value.toUpperCase() } }, "highlight")} />
+              </label>
+            )}
+            <label className="field field--inline">
+              <span>Contorno</span>
+              <input type="checkbox" checked={!!clip.style.outline} onChange={(e) => set({ style: { ...clip.style, outline: e.target.checked } }, "outline")} />
             </label>
           </div>
           <div className="chips" role="group" aria-label="Alinhamento">

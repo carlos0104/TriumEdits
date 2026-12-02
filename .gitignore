@@ -8,3 +8,4 @@ node_modules/
 web/dist/
 backend/storage/
 backend/config.toml
+dump.rdb
