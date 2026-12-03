@@ -76,15 +76,19 @@ export function VoicePage() {
   }
 
   return (
-    <div className="page">
+    <div className="page page--narrow">
       <header className="page__header">
         <div>
           <h1>Estúdio de Voz</h1>
-          <p className="muted">Escreva o texto, escolha a voz e a narração vai para a Biblioteca, pronta para usar no editor.</p>
+          <p className="muted">Escreva, escolha a voz e a narração vai direto para a Biblioteca.</p>
         </div>
       </header>
 
       <form className="panel stack" onSubmit={submit}>
+        <label className="field">
+          <span>Texto ({text.length}/{MAX})</span>
+          <textarea className="textarea" rows={6} maxLength={MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex.: Aproveite a promoção de verão…" />
+        </label>
         <div className="row">
           <label className="field">
             <span>Provedor</span>
@@ -121,10 +125,6 @@ export function VoicePage() {
         {(providers.data ?? []).filter((p) => !p.configured).map((p) => (
           <p key={p.name} className="small muted">{p.display_name}: {p.reason}</p>
         ))}
-        <label className="field">
-          <span>Texto ({text.length}/{MAX})</span>
-          <textarea className="textarea" rows={6} maxLength={MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex.: Aproveite a promoção de verão…" />
-        </label>
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="row row--end">
           <button type="submit" className="button button--primary" disabled={busy || !voice || !text.trim()}>
