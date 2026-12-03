@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { ArrowDown, ArrowUp, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { ArrowDown, ArrowUp, Loader2, PenLine, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { api, ApiError, type AspectRatio, type AssetPage, type Job } from "../api";
 import { AspectBox } from "../components/AspectBox";
 import { AssetThumb } from "../components/AssetThumb";
@@ -25,6 +25,11 @@ type Draft = {
   voiceProvider: string; voice: string; captions: boolean; music: string;
 };
 const DRAFT_KEY = "trium-creator-draft";
+const MODES = [
+  { id: "ai" as const, title: "A IA escreve", text: "Você descreve, a IA faz o roteiro", icon: Sparkles },
+  { id: "script" as const, title: "Eu escrevo", text: "Cole seu roteiro pronto", icon: PenLine },
+  { id: "remake" as const, title: "Recriar um vídeo", text: "Nova versão de um vídeo pronto", icon: RefreshCw },
+];
 
 export function CreatorPage() {
   const status = useApi((signal) => api<Status>("/creator/status", { signal }), []);
@@ -33,7 +38,10 @@ export function CreatorPage() {
 
   // Everything typed here is kept in this browser, so leaving the page and coming back loses nothing.
   const [saved] = useState(() => loadDraft<Draft>(DRAFT_KEY));
-  const [mode, setMode] = useState<Mode>(saved.mode ?? "ai");
+  // A shortcut from the home page (?modo=ia|roteiro|recriar) picks the mode.
+  const [params] = useSearchParams();
+  const asked = ({ ia: "ai", roteiro: "script", recriar: "remake" } as Record<string, Mode>)[params.get("modo") ?? ""];
+  const [mode, setMode] = useState<Mode>(asked ?? saved.mode ?? "ai");
   const [remakeId, setRemakeId] = useState(saved.remakeId ?? "");
   const [wishes, setWishes] = useState(saved.wishes ?? "");
   const [prompt, setPrompt] = useState(saved.prompt ?? "");
@@ -170,28 +178,27 @@ export function CreatorPage() {
   const estimated = plan ? plan.scenes.reduce((sum, s) => sum + (s.seconds || 0), 0) : 0;
 
   return (
-    <div className="page">
+    <div className="page page--narrow">
       <header className="page__header">
         <div>
           <h1>Criar com IA</h1>
-          <p className="muted">Descreva o vídeo ou escolha um vídeo pronto para recriar. A plataforma escreve o roteiro, escolhe arquivos da sua Biblioteca, narra e monta um projeto que você termina no editor.</p>
+          <p className="muted">Roteiro, imagens da Biblioteca, narração e legendas, montados num projeto que você ajusta no editor.</p>
         </div>
       </header>
 
       <form className="panel stack" onSubmit={makePlan}>
-        <h2>1. O que você quer criar</h2>
-        <div className="segmented" role="radiogroup" aria-label="Como fazer o roteiro">
-          <button type="button" role="radio" aria-checked={mode === "ai"} className={mode === "ai" ? "segmented__on" : ""} onClick={() => setMode("ai")} disabled={!llmReady}>
-            A IA escreve o roteiro
-          </button>
-          <button type="button" role="radio" aria-checked={mode === "script"} className={mode === "script" ? "segmented__on" : ""} onClick={() => setMode("script")}>
-            Eu escrevo o roteiro
-          </button>
-          <button type="button" role="radio" aria-checked={mode === "remake"} className={mode === "remake" ? "segmented__on" : ""} onClick={() => setMode("remake")} disabled={!llmReady}>
-            Recriar um vídeo
-          </button>
+        <h2 className="step"><span className="step__n" aria-hidden="true">1</span>O que você quer criar</h2>
+        <div className="choice-grid" role="radiogroup" aria-label="Como fazer o roteiro">
+          {MODES.map(({ id, title, text, icon: Icon }) => (
+            <button key={id} type="button" role="radio" aria-checked={mode === id} className={mode === id ? "choice choice--on" : "choice"}
+              onClick={() => setMode(id)} disabled={id !== "script" && !llmReady}>
+              <Icon size={20} aria-hidden="true" />
+              <span className="choice__title">{title}</span>
+              <span className="choice__text">{text}</span>
+            </button>
+          ))}
         </div>
-        {status.data && !llmReady && <p className="small muted">{status.data.llm_reason}</p>}
+        {status.data && !llmReady && <p className="notes small">{status.data.llm_reason}</p>}
         {mode === "remake" ? (
           <>
             <p className="small muted">Escolha um vídeo pronto que você enviou (por exemplo, um Reels). A IA assiste, entende a mensagem e escreve uma versão nova e melhor, aproveitando trechos dele.</p>
@@ -264,7 +271,7 @@ export function CreatorPage() {
       {plan && (
         <section className="panel stack" aria-label="Roteiro">
           <div className="row row--between">
-            <h2>2. Revise o roteiro</h2>
+            <h2 className="step"><span className="step__n" aria-hidden="true">2</span>Revise o roteiro</h2>
             <button type="button" className="button" onClick={startOver} disabled={planning || building}>Começar de novo</button>
           </div>
           <label className="field">
@@ -323,7 +330,7 @@ export function CreatorPage() {
           </div>
           {plan.materials.length === 0 && <p className="small bad">Sua Biblioteca não tem fotos nem vídeos: o vídeo sairá só com fundo e textos.</p>}
 
-          <h2>3. Voz, legendas e música</h2>
+          <h2 className="step"><span className="step__n" aria-hidden="true">3</span>Voz, legendas e música</h2>
           <div className="row">
             <label className="field">
               <span>Narração</span>

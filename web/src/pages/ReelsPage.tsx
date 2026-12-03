@@ -40,7 +40,7 @@ export function ReelsPage() {
   const result = job?.status === "succeeded" ? (job as Job & { result: ReelsResult }).result : null;
 
   return (
-    <div className="page">
+    <div className="page page--narrow">
       <header className="page__header">
         <div>
           <h1>Reels automáticos</h1>
@@ -48,7 +48,7 @@ export function ReelsPage() {
         </div>
       </header>
       <form className="panel stack" onSubmit={submit}>
-        <h2>1. Vídeo de origem</h2>
+        <h2 className="step"><span className="step__n" aria-hidden="true">1</span>Vídeo de origem</h2>
         {ready.length === 0 ? (
           <p className="muted">Envie um vídeo de pelo menos 5 segundos na <Link to="/biblioteca">Biblioteca</Link>.</p>
         ) : (
@@ -63,7 +63,7 @@ export function ReelsPage() {
             ))}
           </ul>
         )}
-        <h2>2. Como cortar</h2>
+        <h2 className="step"><span className="step__n" aria-hidden="true">2</span>Como cortar</h2>
         <div className="row">
           <label className="field">
             <span>Quantos Reels</span>

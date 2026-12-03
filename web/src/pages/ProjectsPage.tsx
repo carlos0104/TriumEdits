@@ -39,11 +39,11 @@ export function ProjectsPage() {
             <li key={p.id}>
               <Link to={`/projetos/${p.id}`} className="project-card">
                 <AspectBox ratio={p.aspect_ratio} />
-                <span className="project-card__title">{p.title}</span>
-                <span className="muted small">
-                  {projectMeta(p)} · versão {p.revision}
+                <span className="project-card__body">
+                  <span className="project-card__title">{p.title}</span>
+                  <span className="muted small">{projectMeta(p)} · versão {p.revision}</span>
+                  <span className="muted small">Editado {formatWhen(p.updated_at)}</span>
                 </span>
-                <span className="muted small">Editado {formatWhen(p.updated_at)}</span>
               </Link>
             </li>
           ))}
